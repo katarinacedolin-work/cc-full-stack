@@ -593,9 +593,15 @@ exports.operatorAction = async (req, res) => {
     );
   }
 
-  if (message) {
+  // The reason and the note are both explanations for the buyer, so a reason picked with a blank
+  // note must still reach them. Cancel is the only action that carries either value.
+  const buyerNotice =
+    action === 'cancel' && reason
+      ? `Order cancelled: ${reason}${message ? `. ${message}` : ''}`
+      : message;
+  if (buyerNotice) {
     try {
-      await sdk.messages.send({ transactionId: tx.id, content: message });
+      await sdk.messages.send({ transactionId: tx.id, content: buyerNotice });
     } catch (e) {
       // Non-fatal.
     }
