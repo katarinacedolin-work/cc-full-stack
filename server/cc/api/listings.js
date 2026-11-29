@@ -196,17 +196,11 @@ exports.list = async (req, res) => {
   }
 
   const included = response.data.included || [];
-<<<<<<< HEAD
-  // A published listing can't be deleted in Sharetribe. It is closed and marked instead.
-  let listings = response.data.data
-    .filter(listing => !listing.attributes.publicData?.deleted)
-=======
   // Sellers also see paused listings (closed on Sharetribe) and drafts. Buyers only get
-  // published listings. A delete closes the listing and flags it, so it is left out here
-  // instead of coming back as paused.
+  // published listings. A published listing can't be deleted in Sharetribe, so a delete closes
+  // it and flags it as removed. Those are left out here instead of coming back as paused.
   let listings = response.data.data
     .filter(listing => !isRemovedListing(listing))
->>>>>>> cc/05-checkout
     .map(listing => toCampusListing(listing, included));
 
   if (mine && user) {
@@ -348,13 +342,8 @@ exports.availability = async (req, res) => {
  * Body: Campus Connect listing fields. draft: true keeps it unpublished.
  */
 exports.create = async (req, res) => {
-<<<<<<< HEAD
-  const { sdk } = await requireUser(req, res);
-  const fields = withEventStart(req.body || {});
-=======
   const { sdk, user } = await requireUser(req, res);
-  const fields = req.body || {};
->>>>>>> cc/05-checkout
+  const fields = withEventStart(req.body || {});
   if (!String(fields.title || '').trim() || !String(fields.description || '').trim()) {
     throw httpError(400, 'listing-incomplete', 'Add a title and a description.');
   }
@@ -408,13 +397,8 @@ exports.create = async (req, res) => {
  * PATCH /api/cc/listings/:id
  */
 exports.update = async (req, res) => {
-<<<<<<< HEAD
-  const { sdk } = await requireUser(req, res);
-  const fields = withEventStart(req.body || {});
-=======
   const { sdk, user } = await requireUser(req, res);
-  const fields = req.body || {};
->>>>>>> cc/05-checkout
+  const fields = withEventStart(req.body || {});
   const id = asUuid(req.params.id);
   const imageIds = Array.isArray(fields.imageIds)
     ? fields.imageIds.map(imageId => new UUID(imageId))
@@ -462,33 +446,22 @@ exports.update = async (req, res) => {
   if (imageIds) update.images = imageIds;
 
   try {
-<<<<<<< HEAD
-    const isDraft = before.status === 'draft';
-    if (goingLive && !isDraft) {
-      await sdk.ownListings.open({ id });
-    }
-    // A draft is not for sale yet, so there is nothing to close.
-    // Sharetribe can't turn a published listing back into a draft, so that pauses it too.
-    const pausing = ['closed', 'paused', 'draft'].includes(fields.status);
-    if (pausing && before.status === 'active') {
-=======
-    // open only reopens a closed listing. Seller Hub publishes a draft by setting
-    // status to active, and that transition is publishDraft. Pause closes a published
-    // listing. Closing one that is already closed is not a valid transition. A draft is not
-    // visible to buyers, so pausing it needs no transition. Never publish it to close it,
-    // because a failed close would leave the listing live.
+    // Seller Hub publishes a draft by setting status to active. That is publishDraft, and it
+    // runs after the update so the saved fields are the ones that get checked. Only a closed
+    // listing is reopened, and only a published one is closed. Never publish a draft in order
+    // to close it, because a failed close would leave the listing live.
     const state = current.listing.attributes.state;
-    const wantsPause = fields.status === 'paused' || fields.status === 'closed';
-    if (fields.status === 'active' && state === 'draft') {
-      await sdk.ownListings.publishDraft({ id });
-    } else if (fields.status === 'active' && state === 'closed') {
+    const isDraft = state === 'draft';
+    // Sharetribe can't turn a published listing back into a draft, so that pauses it too.
+    // A draft is not visible to buyers, so pausing it needs no transition.
+    const wantsPause = ['closed', 'paused', 'draft'].includes(fields.status);
+    if (fields.status === 'active' && state === 'closed') {
       await sdk.ownListings.open({ id });
     } else if (wantsPause && state === 'published') {
->>>>>>> cc/05-checkout
       await sdk.ownListings.close({ id });
     }
     await sdk.ownListings.update(update);
-    if (goingLive && isDraft) {
+    if (fields.status === 'active' && isDraft) {
       await sdk.ownListings.publishDraft({ id });
     }
 
@@ -578,16 +551,8 @@ exports.remove = async (req, res) => {
     if (state === 'draft' || state === 'pendingApproval') {
       await sdk.ownListings.discardDraft({ id });
     } else {
-<<<<<<< HEAD
-      if (state === 'published') {
-        await sdk.ownListings.close({ id });
-      }
-      await sdk.ownListings.update({
-        id,
-        publicData: { ...(current.data.data.attributes.publicData || {}), deleted: true },
-=======
-      // Published listings can only be closed. Flag the close as a delete so the
-      // seller list does not show it as paused.
+      // A published listing can't be deleted in Sharetribe. It is closed and flagged as removed,
+      // so the seller list does not show it as paused.
       if (state !== 'closed') {
         await sdk.ownListings.close({ id });
       }
@@ -595,7 +560,6 @@ exports.remove = async (req, res) => {
       await sdk.ownListings.update({
         id,
         publicData: { ...publicData, removed: true },
->>>>>>> cc/05-checkout
       });
     }
     res.json({ ok: true });
@@ -685,22 +649,6 @@ exports.setAwayMode = async (req, res) => {
   try {
     const listings = await ownListingsInStates(sdk, away ? ['published'] : ['closed']);
 
-<<<<<<< HEAD
-  for (const listing of own.data.data) {
-    const publicData = listing.attributes.publicData || {};
-    if (away) {
-      await sdk.ownListings.close({ id: listing.id });
-      await sdk.ownListings.update({
-        id: listing.id,
-        publicData: { ...publicData, awayPaused: true },
-      });
-    } else if (publicData.awayPaused && !publicData.deleted) {
-      await sdk.ownListings.open({ id: listing.id });
-      await sdk.ownListings.update({
-        id: listing.id,
-        publicData: { ...publicData, awayPaused: false },
-      });
-=======
     for (const listing of listings) {
       const publicData = listing.attributes.publicData || {};
       if (away) {
@@ -718,7 +666,6 @@ exports.setAwayMode = async (req, res) => {
           publicData: { ...publicData, awayPaused: false },
         });
       }
->>>>>>> cc/05-checkout
     }
 
     await sdk.currentUser.updateProfile({

@@ -100,6 +100,28 @@ maybe('ticket store', () => {
     );
   });
 
+  it('never lets concurrent adds push an event past the helper cap', async () => {
+    const listingId = id('helper-cap');
+    const results = await Promise.all(
+      Array.from({ length: store.MAX_HELPERS + 10 }, (_, i) =>
+        store.addHelper({
+          listingId,
+          hostId: id('host'),
+          helperUserId: id(`cap-helper-${i}`),
+          helperName: `Helper ${i}`,
+          helperEmail: `helper${i}@sdsu.edu`,
+        })
+      )
+    );
+    expect(results.filter(r => r === 'added')).toHaveLength(store.MAX_HELPERS);
+    expect(results.filter(r => r === 'full')).toHaveLength(10);
+    const { rows } = await db.query(
+      'select count(*)::int as n from event_door_helpers where listing_id = $1',
+      [listingId]
+    );
+    expect(rows[0].n).toBe(store.MAX_HELPERS);
+  });
+
   it('cancels a ticket that has not been scanned, and can undo that', async () => {
     const ticket = await store.issue(order('void'));
     expect(await store.voidUnused(id('void'))).toBe('voided');

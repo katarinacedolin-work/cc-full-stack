@@ -114,7 +114,7 @@ exports.door = async (req, res) => {
   const own = await sdk.ownListings.query({ states: ['published', 'closed'], perPage: 100 });
   const hosted = own.data.data.filter(listing => {
     const publicData = listing.attributes.publicData || {};
-    return publicData.kind === 'ticket' && !publicData.deleted;
+    return publicData.kind === 'ticket' && !publicData.removed;
   });
 
   const [helperRows, helpedIds] = await Promise.all([

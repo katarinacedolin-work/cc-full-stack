@@ -130,10 +130,7 @@ const stockFrom = (listing, included = []) => {
  */
 const statusFromSharetribe = state => {
   if (state === 'published') return 'active';
-<<<<<<< HEAD
   // The pages call a listing that is closed to buyers "paused".
-=======
->>>>>>> cc/05-checkout
   if (state === 'closed') return 'paused';
   if (state === 'draft' || state === 'pendingApproval') return 'draft';
   return state || 'draft';
@@ -257,14 +254,9 @@ exports.toCampusListing = (listing, included = []) => {
     campus: 'SDSU',
     verified: true,
     status: statusFromSharetribe(attrs.state),
-<<<<<<< HEAD
-    accent: publicData.accent || 'cobalt',
-    emoji: publicData.emoji || DEFAULT_EMOJI[publicData.kind] || DEFAULT_EMOJI.product,
-=======
     ...(publicData.awayPaused ? { awayPaused: true } : {}),
     accent: accentOf(publicData.accent, 'cobalt'),
-    emoji: emojiOf(publicData.emoji, publicData.kind === 'service' ? '✨' : '📦'),
->>>>>>> cc/05-checkout
+    emoji: emojiOf(publicData.emoji, DEFAULT_EMOJI[publicData.kind] || DEFAULT_EMOJI.product),
     meeting: publicData.meeting || '',
     availability: publicData.availability || '',
     merchandiseType: publicData.merchandiseType || null,
@@ -316,24 +308,15 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD', ownedStoreIds } = {}) =
   const publicData = {
     kind,
     category: fields.category || 'Other',
-<<<<<<< HEAD
     unit:
       fields.unit ||
       (kind === 'service' ? fields.duration || 'hour' : kind === 'ticket' ? 'ticket' : 'each'),
-    accent: fields.accent || DEFAULT_ACCENT[kind],
-    emoji: fields.emoji || DEFAULT_EMOJI[kind],
+    accent: accentOf(fields.accent, DEFAULT_ACCENT[kind] || 'butter'),
+    emoji: emojiOf(fields.emoji, DEFAULT_EMOJI[kind] || DEFAULT_EMOJI.product),
     // For a ticket these two are worked out from the event's time and place when it is read.
     meeting: kind === 'ticket' ? '' : fields.meeting || '',
     availability: kind === 'ticket' ? '' : fields.availability || '',
-    storeId: fields.storeId || null,
-=======
-    unit: fields.unit || (kind === 'service' ? fields.duration || 'hour' : 'each'),
-    accent: accentOf(fields.accent, kind === 'service' ? 'lilac' : 'butter'),
-    emoji: emojiOf(fields.emoji, kind === 'service' ? '✨' : '📦'),
-    meeting: fields.meeting || '',
-    availability: fields.availability || '',
     storeId: publicStoreId(fields.storeId, ownedStoreIds),
->>>>>>> cc/05-checkout
     collection: fields.collection || null,
     listingType: fields.listingType || kind,
     transactionProcessAlias: PROCESS_ALIAS[kind],

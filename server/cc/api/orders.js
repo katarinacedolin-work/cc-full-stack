@@ -16,21 +16,17 @@ const { httpError } = require('../auth/httpError');
 const log = require('../../log');
 const db = require('../db');
 const { parseSlot, durationMinutes } = require('../time');
-<<<<<<< HEAD
-const { toCampusOrder, BOOKING_PROCESS, PURCHASE_PROCESS } = require('../orders/mapOrder');
-const { eventProblem } = require('../tickets/rules');
-const { issueFor } = require('../tickets/complete');
-const ticketStore = require('../tickets/store');
-
-const TICKET_PROCESS = 'cc-ticket';
-=======
 const {
   toCampusOrder,
   isListedOrder,
   BOOKING_PROCESS,
   PURCHASE_PROCESS,
 } = require('../orders/mapOrder');
->>>>>>> cc/05-checkout
+const { eventProblem } = require('../tickets/rules');
+const { issueFor } = require('../tickets/complete');
+const ticketStore = require('../tickets/store');
+
+const TICKET_PROCESS = 'cc-ticket';
 
 const { UUID } = types;
 
@@ -178,10 +174,7 @@ exports.list = async (req, res) => {
     perPage: 100,
   });
   const included = response.data.included || [];
-<<<<<<< HEAD
-  const transactions = response.data.data.filter(
-    tx => !NOT_AN_ORDER.test(tx.attributes.lastTransition || '')
-  );
+  const transactions = response.data.data.filter(tx => isListedOrder(tx, role));
   const [flags, tickets] = await Promise.all([
     getFlagsFor(transactions.map(tx => tx.id.uuid)),
     ticketsFor(transactions),
@@ -192,11 +185,6 @@ exports.list = async (req, res) => {
       ticket: ticketView(tickets.get(tx.id.uuid), tx, user.id.uuid),
     })
   );
-=======
-  const transactions = response.data.data.filter(tx => isListedOrder(tx, role));
-  const flags = await getFlagsFor(transactions.map(tx => tx.id.uuid));
-  const orders = transactions.map(tx => toCampusOrder(tx, included, flags.get(tx.id.uuid)));
->>>>>>> cc/05-checkout
   orders.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   res.json({ orders });
 };
@@ -211,19 +199,14 @@ exports.show = async (req, res) => {
   try {
     const { tx, included } = await loadTransaction(sdk, req.params.id);
     assertParticipant(tx, user.id.uuid, 'either');
-<<<<<<< HEAD
     const extras = await extrasFor(tx, user.id.uuid);
-    res.json({ order: toCampusOrder(tx, included, extras) });
-=======
-    const flags = await getFlagsOrNone(tx.id.uuid);
-    const order = toCampusOrder(tx, included, flags);
+    const order = toCampusOrder(tx, included, extras);
     const isBuyer = tx.relationships?.customer?.data?.id?.uuid === user.id.uuid;
     if (isBuyer && order.status === 'pending-payment') {
       res.json({ order, clientSecret: stripeClientSecret(tx) });
       return;
     }
     res.json({ order });
->>>>>>> cc/05-checkout
   } catch (e) {
     if (e.status && e.code) throw e;
     throw httpError(404, 'order-not-found', 'That order is no longer here.');
@@ -516,18 +499,13 @@ exports.action = async (req, res) => {
       { id: tx.id, transition, params },
       TX_INCLUDE
     );
-<<<<<<< HEAD
-    const extras = await extrasFor(response.data.data, user.id.uuid);
-    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], extras) });
-=======
     if (action === 'mark-delivered') {
       // Also set the ready-for-pickup flag used by the Seller Hub UI, only after the transition
       // actually succeeded so the flag never gets ahead of the transaction state.
       await setReadyFlag(tx.id.uuid, true).catch(e => log.error(e, 'cc-order-flags-failed'));
     }
-    const flags = await getFlagsOrNone(tx.id.uuid);
-    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], flags) });
->>>>>>> cc/05-checkout
+    const extras = await extrasFor(response.data.data, user.id.uuid);
+    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], extras) });
   } catch (e) {
     throw httpError(
       e.status || 400,
@@ -632,11 +610,32 @@ const operatorTransitionFor = (tx, booking, processName, action) => {
   const cancellable =
     processName === BOOKING_PROCESS
       ? last === 'transition/accept'
-      : processName === PURCHASE_PROCESS && last === 'transition/confirm-payment';
+      : (processName === PURCHASE_PROCESS || processName === TICKET_PROCESS) &&
+        last === 'transition/confirm-payment';
   if (!cancellable) {
     throw httpError(409, 'wrong-order-state', 'This order can no longer be cancelled.');
   }
   return 'transition/cancel';
+};
+
+/**
+ * After a failed cancel, checks with Sharetribe whether the order was cancelled anyway (a
+ * timeout after the refund went through, or an order already cancelled in Console). Only an
+ * order that is confirmed not cancelled may get its ticket back. When Sharetribe can't be
+ * reached the ticket stays void: the seller can retry the cancel, and a refunded buyer is never
+ * left holding a working code.
+ *
+ * @param {UUID} id Transaction id
+ * @returns {Promise<boolean>} true when the order is still not cancelled
+ */
+const refundDidNotHappen = async id => {
+  try {
+    const response = await getIntegrationSdk().transactions.show({ id });
+    return !/cancel/.test(response.data.data.attributes?.lastTransition || '');
+  } catch (e) {
+    log.error(e, 'ticket-restore-check-failed', { transactionId: id.uuid });
+    return false;
+  }
 };
 
 /**
@@ -651,23 +650,12 @@ exports.operatorAction = async (req, res) => {
 
   const processName = (tx.attributes.processName || '').split('/')[0];
   const action = req.params.action;
-<<<<<<< HEAD
   const isTicket = processName === TICKET_PROCESS;
-  let transition;
-  if (action === 'cancel') {
-    transition = 'transition/cancel';
-  } else if (action === 'complete' && isTicket) {
-    throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
-  } else if (action === 'complete') {
-    transition =
-      processName === BOOKING_PROCESS
-        ? 'transition/operator-complete'
-        : 'transition/operator-mark-delivered';
-  } else {
-=======
   if (action !== 'cancel' && action !== 'complete') {
->>>>>>> cc/05-checkout
     throw httpError(400, 'unknown-action', 'That operator action is not supported.');
+  }
+  if (action === 'complete' && isTicket) {
+    throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
   }
   const booking = included.find(entity => entity.type === 'booking');
   const transition = operatorTransitionFor(tx, booking, processName, action);
@@ -704,8 +692,10 @@ exports.operatorAction = async (req, res) => {
       params: {},
     });
   } catch (e) {
-    if (voided === 'voided') {
-      // The refund did not happen, so the ticket is good again.
+    // A 4xx means Sharetribe answered and refused. A timeout, a 5xx, or a 409 (another cancel
+    // won the race) may mean the refund went through, so those never restore the ticket.
+    const refused = e.status >= 400 && e.status < 500 && e.status !== 409;
+    if (voided === 'voided' && refused && (await refundDidNotHappen(tx.id))) {
       await ticketStore.restore(tx.id.uuid);
     }
     throw httpError(

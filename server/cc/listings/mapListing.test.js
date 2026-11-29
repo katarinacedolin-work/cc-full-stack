@@ -90,8 +90,6 @@ describe('toCampusListing', () => {
         included
       ).status
     ).toBe('paused');
-<<<<<<< HEAD
-=======
     const awayPaused = toCampusListing(
       {
         ...listing,
@@ -105,7 +103,6 @@ describe('toCampusListing', () => {
     );
     expect(awayPaused.status).toBe('paused');
     expect(awayPaused.awayPaused).toBe(true);
->>>>>>> cc/05-checkout
   });
 });
 

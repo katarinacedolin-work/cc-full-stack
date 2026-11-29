@@ -435,15 +435,9 @@ function ticketPass(order, listing) {
 }
 
 const BUYER_ORDER_STATUS = {
-<<<<<<< HEAD
-  service: { requested: "Awaiting confirmation", confirmed: "Upcoming", completed: "Completed", cancelled: "Cancelled", disputed: "Problem reported" },
-  product: { requested: "Awaiting confirmation", confirmed: "Paid", ready: "Ready for pickup", completed: "Picked up", cancelled: "Cancelled", disputed: "Problem reported" },
-  ticket: { confirmed: "Valid", completed: "Used", cancelled: "Cancelled" },
-=======
   service: { "pending-payment": "Payment needed", requested: "Awaiting confirmation", confirmed: "Upcoming", completed: "Completed", cancelled: "Cancelled", disputed: "Problem reported" },
   product: { "pending-payment": "Payment needed", requested: "Awaiting confirmation", confirmed: "Paid", ready: "Ready for pickup", completed: "Picked up", cancelled: "Cancelled", disputed: "Problem reported" },
-  ticket: { "pending-payment": "Payment needed", confirmed: "Valid", completed: "Used" },
->>>>>>> cc/05-checkout
+  ticket: { "pending-payment": "Payment needed", confirmed: "Valid", completed: "Used", cancelled: "Cancelled" },
   chore: { paid: "Paid on Campus Connect" }
 };
 /** What the buyer can do with a ticket order, by where it stands. */
@@ -935,11 +929,7 @@ function ticketsView() {
   const owned = mine.length
     ? `<section class="section"><div class="section-header"><h2>Your tickets</h2></div><div class="activity-list">${mine.map((order) => {
       const listing = getListing(order.listingId);
-<<<<<<< HEAD
-      return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${listing?.accent || "coral"}">${listing?.emoji || "🎟️"}</span><span><span class="activity-title">${escapeHtml(listing?.title || "Ticket")}</span><span class="activity-sub">${escapeHtml([ticketState(order) === "valid" ? "Show QR code" : TICKET_STATE[ticketState(order)].label, order.ticketCode].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
-=======
-      return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(listing?.accent, "coral")}">${emojiHtml(listing?.emoji, "🎟️")}</span><span><span class="activity-title">${escapeHtml(listing?.title || "Ticket")}</span><span class="activity-sub">${order.ticketStatus === "used" ? "Used" : "Show QR code"} · ${escapeHtml(order.ticketCode)}</span></span></span>${icon("chevron-right")}</button>`;
->>>>>>> cc/05-checkout
+      return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(listing?.accent, "coral")}">${emojiHtml(listing?.emoji, "🎟️")}</span><span><span class="activity-title">${escapeHtml(listing?.title || "Ticket")}</span><span class="activity-sub">${escapeHtml([ticketState(order) === "valid" ? "Show QR code" : TICKET_STATE[ticketState(order)].label, order.ticketCode].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
     }).join("")}</div></section>`
     : "";
   return `<div class="tickets-layout">

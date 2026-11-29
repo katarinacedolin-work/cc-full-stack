@@ -128,8 +128,11 @@ function cloneScheduleDays() {
 
 let ticketScanStream = null;
 let lastScan = { code: "", at: 0 };
+/* Bumped every time a watch loop starts or the camera stops, so an older loop can tell it was replaced. */
+let ticketWatchId = 0;
 
 function stopTicketScan() {
+  ticketWatchId += 1;
   ticketScanStream?.getTracks().forEach((track) => track.stop());
   ticketScanStream = null;
 }
@@ -152,6 +155,7 @@ async function watchTicketCamera() {
   const video = document.querySelector("#ticket-scan-video");
   const note = document.querySelector("#ticket-scan-note");
   if (!video || !ticketScanStream) return;
+  const watchId = ++ticketWatchId;
   video.srcObject = ticketScanStream;
   video.hidden = false;
   await video.play().catch(() => {});
@@ -162,9 +166,11 @@ async function watchTicketCamera() {
   if (note) note.textContent = "Point the camera at the buyer's QR code.";
   const detector = new BarcodeDetector({ formats: ["qr_code"] });
   const watch = async () => {
-    if (!ticketScanStream || state.view !== "seller-scan" || !video.isConnected) return;
+    const replaced = () => watchId !== ticketWatchId || !ticketScanStream || !video.isConnected;
+    if (replaced() || state.view !== "seller-scan") return;
     try {
       const codes = await detector.detect(video);
+      if (replaced()) return;
       const value = codes[0]?.rawValue;
       /* A code still in front of the camera is not scanned again right away. */
       const repeat = value === lastScan.code && Date.now() - lastScan.at < 4000;
@@ -690,6 +696,9 @@ if (IS_SELLER) {
   document.addEventListener("app:render", () => {
     if (state.view !== "seller-scan" && lastView === "seller-scan") stopTicketScan();
     lastView = state.view;
+
+    /* Any redraw on the scan page (door helpers, refreshes) swaps the video node, so hand it the camera again. */
+    if (state.view === "seller-scan" && ticketScanStream) watchTicketCamera();
 
     run(async () => {
       const open = state.view === "seller-inbox" && selectedConversation();

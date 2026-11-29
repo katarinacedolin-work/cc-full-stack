@@ -157,7 +157,6 @@ describe('toCampusOrder', () => {
     });
   });
 
-<<<<<<< HEAD
   describe('ticket orders', () => {
     const ticketTx = lastTransition =>
       tx({ attributes: { processName: 'cc-ticket', lastTransition } });
@@ -207,10 +206,10 @@ describe('toCampusOrder', () => {
       expect(order).toMatchObject({ status: 'cancelled', ticketStatus: 'void' });
       expect(order.can.cancel).toBe(false);
     });
-=======
+  });
+
   it('lets the buyer confirm receipt only after the seller marks it ready', () => {
     expect(toCampusOrder(tx(), included, { readyForPickup: true }).can.markReceived).toBe(true);
->>>>>>> cc/05-checkout
   });
 
   it('shows a booking as a campus date and clock', () => {
