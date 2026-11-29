@@ -583,7 +583,11 @@ const operatorTransitionFor = (tx, booking, processName, action) => {
 
   if (action === 'complete') {
     // Completing releases the payout, so it only makes sense for an accepted booking whose
-    // session has already ended. Purchases are completed by the buyer confirming receipt.
+    // session has already ended. Tickets are completed by scanning them at the door and
+    // purchases by the buyer confirming receipt.
+    if (processName === TICKET_PROCESS) {
+      throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
+    }
     if (processName !== BOOKING_PROCESS) {
       throw httpError(
         400,

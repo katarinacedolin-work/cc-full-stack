@@ -93,6 +93,15 @@ describe('operator cancel of a ticket order', () => {
     expect(ticketStore.restore).not.toHaveBeenCalled();
   });
 
+  it('refuses to complete a ticket and tells the seller it is completed by scanning', async () => {
+    const req = { params: { id: 'tx-1', action: 'complete' }, body: {} };
+    await expect(orders.operatorAction(req, mockRes())).rejects.toMatchObject({
+      status: 400,
+      code: 'scan-to-complete',
+    });
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+  });
+
   it('does not give the ticket back when the cancel times out, because the refund may have gone through', async () => {
     await cancelWithFailure({
       error: { status: 504 },
