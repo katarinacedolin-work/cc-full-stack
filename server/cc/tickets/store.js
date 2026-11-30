@@ -229,38 +229,61 @@ exports.countsByListing = async listingIds => {
 const MAX_HELPERS = 20;
 
 /**
+ * Invites a student by the email the host typed. This never checks whether an account exists, so
+ * the caller can answer the same for every address. The invite turns into access when that
+ * student signs in with the email (see claimHelperInvites).
+ *
  * @param {Object} helper
+ * @param {string} helper.helperEmail lower-case
  * @returns {Promise<'added'|'full'>}
  */
-exports.addHelper = ({ listingId, hostId, helperUserId, helperName, helperEmail }) =>
+exports.addHelper = ({ listingId, hostId, helperEmail }) =>
   db.transaction(async client => {
     // Concurrent adds for the same event wait here, so the count below can't go stale before
     // the insert. The lock is released automatically on commit or rollback.
     await client.query('select pg_advisory_xact_lock(hashtext($1))', [`door-helpers:${listingId}`]);
     const { rows } = await client.query(
       `select count(*)::int as n,
-              coalesce(bool_or(helper_user_id = $2), false) as already_helper
+              coalesce(bool_or(helper_email = $2), false) as already_helper
        from event_door_helpers where listing_id = $1`,
-      [listingId, helperUserId]
+      [listingId, helperEmail]
     );
-    // Re-adding someone already on the list is an upsert, so it never grows the list past the cap.
+    // Re-adding someone already on the list changes nothing, so it never grows the list past the
+    // cap.
     if (rows[0].n >= MAX_HELPERS && !rows[0].already_helper) return 'full';
     await client.query(
-      `insert into event_door_helpers
-         (listing_id, helper_user_id, helper_name, helper_email, host_id)
-       values ($1, $2, $3, $4, $5)
-       on conflict (listing_id, helper_user_id) do update
-         set helper_name = excluded.helper_name, helper_email = excluded.helper_email`,
-      [listingId, helperUserId, helperName, helperEmail, hostId]
+      `insert into event_door_helpers (listing_id, helper_email, host_id)
+       values ($1, $2, $3)
+       on conflict (listing_id, helper_email) do nothing`,
+      [listingId, helperEmail, hostId]
     );
     return 'added';
   });
 
-exports.removeHelper = ({ listingId, hostId, helperUserId }) =>
+exports.removeHelper = ({ listingId, hostId, helperEmail }) =>
   db.query(
     `delete from event_door_helpers
-     where listing_id = $1 and helper_user_id = $2 and host_id = $3`,
-    [listingId, helperUserId, hostId]
+     where listing_id = $1 and helper_email = $2 and host_id = $3`,
+    [listingId, helperEmail, hostId]
+  );
+
+/**
+ * Ties the invites sent to this email to the signed-in student. Call it only for an account
+ * whose email is verified, so nobody can claim an invite for an address they don't own.
+ *
+ * @param {Object} account
+ * @param {string} account.userId
+ * @param {string} account.email lower-case
+ */
+exports.claimHelperInvites = ({ userId, email }) =>
+  db.query(
+    `update event_door_helpers h set helper_user_id = $1
+     where h.helper_email = $2 and h.helper_user_id is null
+       and not exists (
+         select 1 from event_door_helpers o
+         where o.listing_id = h.listing_id and o.helper_user_id = $1
+       )`,
+    [userId, email]
   );
 
 /**
@@ -269,7 +292,7 @@ exports.removeHelper = ({ listingId, hostId, helperUserId }) =>
  */
 exports.helpersOfHost = async hostId => {
   const { rows } = await db.query(
-    `select listing_id, helper_user_id, helper_name, helper_email
+    `select listing_id, helper_email
      from event_door_helpers where host_id = $1 order by created_at`,
     [hostId]
   );

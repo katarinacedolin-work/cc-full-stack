@@ -50,9 +50,12 @@ router.patch('/listings/:id', asyncHandler(listings.update));
 router.post('/listings/:id/duplicate', asyncHandler(listings.duplicate));
 router.delete('/listings/:id', asyncHandler(listings.remove));
 
+// Authenticate first: the raw body parser buffers up to 10 MB in memory, so it must only run for
+// signed-in, approved students.
 router.post(
   '/images',
-  express.raw({ type: ['image/*', 'application/octet-stream'], limit: '10mb' }),
+  asyncHandler(images.authorize),
+  express.raw({ type: ['image/*', 'application/octet-stream'], limit: images.MAX_IMAGE_BYTES }),
   asyncHandler(images.upload)
 );
 
@@ -78,7 +81,7 @@ router.get('/payouts', asyncHandler(payouts.getPayouts));
 router.post('/tickets/scan', asyncHandler(tickets.scan));
 router.get('/tickets/door', asyncHandler(tickets.door));
 router.post('/tickets/door-helpers', asyncHandler(tickets.addHelper));
-router.delete('/tickets/door-helpers/:listingId/:userId', asyncHandler(tickets.removeHelper));
+router.delete('/tickets/door-helpers/:listingId/:email', asyncHandler(tickets.removeHelper));
 
 // ================ Messages and notifications ================ //
 

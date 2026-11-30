@@ -18,9 +18,11 @@ const postLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 });
 
 /**
  * GET /api/cc/board-posts?kind=job|housing|ticket
+ * Reading needs a verified campus user, same as posting: password signup creates a session
+ * before the @sdsu.edu mailbox is verified, and posts carry names, locations, pay and rent.
  */
 exports.list = async (req, res) => {
-  const { userId } = await requireUser(req, res);
+  const { userId } = await requireApprovedUser(req, res);
   const kind = String(req.query.kind || '');
   if (!isBoard(kind)) throw httpError(400, 'unknown-board', 'That board does not exist.');
   const rows = await store.listOpen(kind);

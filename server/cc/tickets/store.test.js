@@ -80,20 +80,26 @@ maybe('ticket store', () => {
     const helper = {
       listingId: id('event'),
       hostId: id('host'),
-      helperUserId: id('helper'),
-      helperName: 'Sam O',
       helperEmail: 'sam@sdsu.edu',
     };
+    // The invite needs no account. It does nothing until its owner claims it.
     expect(await store.addHelper(helper)).toBe('added');
-    expect(await store.eventsHelpedBy(id('helper'))).toEqual([id('event')]);
+    expect(await store.addHelper(helper)).toBe('added');
+    expect(await store.eventsHelpedBy(id('helper'))).toEqual([]);
     expect(await store.helpersOfHost(id('host'))).toEqual([
-      {
-        listing_id: id('event'),
-        helper_user_id: id('helper'),
-        helper_name: 'Sam O',
-        helper_email: 'sam@sdsu.edu',
-      },
+      { listing_id: id('event'), helper_email: 'sam@sdsu.edu' },
     ]);
+    const early = await store.issue(order('helper-0'));
+    expect((await store.scan({ code: early.code, scannerId: id('helper') })).result).toBe(
+      'unknown'
+    );
+
+    // Another student's claim doesn't touch it.
+    await store.claimHelperInvites({ userId: id('other'), email: 'someone@sdsu.edu' });
+    expect(await store.eventsHelpedBy(id('other'))).toEqual([]);
+
+    await store.claimHelperInvites({ userId: id('helper'), email: 'sam@sdsu.edu' });
+    expect(await store.eventsHelpedBy(id('helper'))).toEqual([id('event')]);
 
     const first = await store.issue(order('helper-1'));
     expect((await store.scan({ code: first.code, scannerId: id('helper') })).result).toBe('ok');
@@ -116,8 +122,6 @@ maybe('ticket store', () => {
         store.addHelper({
           listingId,
           hostId: id('host'),
-          helperUserId: id(`cap-helper-${i}`),
-          helperName: `Helper ${i}`,
           helperEmail: `helper${i}@sdsu.edu`,
         })
       )
@@ -136,15 +140,13 @@ maybe('ticket store', () => {
     const helper = i => ({
       listingId,
       hostId: id('host'),
-      helperUserId: id(`upsert-helper-${i}`),
-      helperName: `Helper ${i}`,
       helperEmail: `helper${i}@sdsu.edu`,
     });
     for (let i = 0; i < store.MAX_HELPERS; i += 1) {
       expect(await store.addHelper(helper(i))).toBe('added');
     }
-    // A retry for someone already on the list succeeds and can update their details.
-    expect(await store.addHelper({ ...helper(0), helperName: 'Renamed' })).toBe('added');
+    // A retry for someone already on the list succeeds.
+    expect(await store.addHelper(helper(0))).toBe('added');
     // A new helper is still turned away.
     expect(await store.addHelper(helper(store.MAX_HELPERS))).toBe('full');
   });

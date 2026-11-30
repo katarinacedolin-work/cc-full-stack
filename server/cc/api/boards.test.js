@@ -128,6 +128,21 @@ maybe('board routes', () => {
     expect(ours(await boardOf('ticket', READER))).toEqual([]);
   });
 
+  it('does not show a board to someone whose campus email is not verified', async () => {
+    const denied = Object.assign(new Error('verify'), { status: 403, code: 'campus-unverified' });
+    await expect(
+      call(
+        async (req, res) => {
+          requireApprovedUser.mockRejectedValue(denied);
+          return boards.list(req, res);
+        },
+        READER,
+        { query: { kind: 'job' } }
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    expect(requireApprovedUser).toHaveBeenCalled();
+  });
+
   it('lists the newest post first', async () => {
     await call(boards.create, READER, { body: { ...job, title: 'Dog walker' } });
     expect(ours(await boardOf('job', STRANGER)).map(post => post.title)).toEqual([

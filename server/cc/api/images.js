@@ -7,6 +7,23 @@
 const { httpError } = require('../auth/httpError');
 const { requireApprovedUser } = require('./requireUser');
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+exports.MAX_IMAGE_BYTES = MAX_IMAGE_BYTES;
+
+/**
+ * Runs BEFORE the raw body parser on POST /api/cc/images, so that only approved students can make
+ * the server buffer an upload. Requests that declare a body over the limit are refused without
+ * reading it. The signed-in user is kept on req for the upload handler.
+ */
+exports.authorize = async (req, res, next) => {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+    throw httpError(413, 'image-too-large', 'Photos must be 10 MB or smaller.');
+  }
+  req.approvedUser = await requireApprovedUser(req, res);
+  next();
+};
+
 /**
  * POST /api/cc/images
  */
@@ -14,11 +31,11 @@ exports.upload = async (req, res) => {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
     throw httpError(400, 'image-required', 'Choose a photo to upload.');
   }
-  if (req.body.length > 10 * 1024 * 1024) {
+  if (req.body.length > MAX_IMAGE_BYTES) {
     throw httpError(400, 'image-too-large', 'Photos must be 10 MB or smaller.');
   }
 
-  const { sdk } = await requireApprovedUser(req, res);
+  const { sdk } = req.approvedUser || (await requireApprovedUser(req, res));
   const filename = String(req.query.filename || 'photo.jpg').replace(/[^\w.\-]+/g, '_');
 
   try {

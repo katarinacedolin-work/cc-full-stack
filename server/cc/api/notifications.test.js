@@ -39,6 +39,47 @@ describe('changes key', () => {
   });
 });
 
+describe('changes', () => {
+  const load = () => {
+    jest.resetModules();
+    process.env.SHARETRIBE_SDK_CLIENT_SECRET = 'a-real-test-secret';
+    const requireUser = jest.fn().mockResolvedValue({ userId: 'u1' });
+    jest.doMock('../notifications/store', () => ({
+      changedAt: jest.fn().mockResolvedValue('2026-01-01T00:00:00.000Z'),
+    }));
+    jest.doMock('./requireUser', () => ({ requireUser }));
+    return { notifications: require('./notifications'), requireUser };
+  };
+  const ask = async (notifications, query) => {
+    const res = { set: jest.fn(), json: jest.fn() };
+    await notifications.changes({ query }, res);
+    return res.json.mock.calls[0][0];
+  };
+
+  it('checks the session when there is no key, and hands out a key', async () => {
+    const { notifications, requireUser } = load();
+    const answer = await ask(notifications, {});
+    expect(requireUser).toHaveBeenCalledTimes(1);
+    expect(notifications.keyIsValid(answer.key, 'u1')).toBe(true);
+  });
+
+  it('answers a valid key without a session, and repeats that key instead of renewing it', async () => {
+    const { notifications, requireUser } = load();
+    const key = notifications.keyFor('u1', Date.now() - 30 * 1000);
+    const answer = await ask(notifications, { user: 'u1', key });
+    expect(requireUser).not.toHaveBeenCalled();
+    expect(answer.key).toBe(key);
+  });
+
+  it('falls back to the session once the key has lapsed', async () => {
+    const { notifications, requireUser } = load();
+    const key = notifications.keyFor('u1', Date.now() - 2 * 60 * 1000);
+    const answer = await ask(notifications, { user: 'u1', key });
+    expect(requireUser).toHaveBeenCalledTimes(1);
+    expect(answer.key).not.toBe(key);
+  });
+});
+
 describe('list', () => {
   const run = async row => {
     jest.resetModules();

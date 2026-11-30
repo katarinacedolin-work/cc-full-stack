@@ -374,7 +374,7 @@ Object.assign(ACTIONS, {
   "seller-open-door-helper": sellerUpdate((target) => ({ doorEventId: target.dataset.id })),
   "seller-close-door-helper": sellerUpdate(() => ({ doorEventId: null })),
   "seller-remove-door-helper": async (target) => {
-    await api.removeDoorHelper(target.dataset.listing, target.dataset.user);
+    await api.removeDoorHelper(target.dataset.listing, target.dataset.email);
     await refresh("door");
     showToast("They can no longer scan tickets for this event.");
   },
@@ -646,7 +646,7 @@ Object.assign(FORMS, {
     await api.addDoorHelper(form.dataset.listing, fields.email);
     state.seller.doorEventId = null;
     await refresh("door");
-    showToast("Added. They can scan tickets for this event from Seller Hub.");
+    showToast("Added. Once they sign in with that email, they can scan tickets for this event from Seller Hub.");
   },
 
   "seller-withdraw": async () => {

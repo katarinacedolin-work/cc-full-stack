@@ -494,7 +494,7 @@ function doorEventCard(event) {
   const host = event.role === "host";
   const open = state.seller.doorEventId === event.listingId;
   const helpers = event.helpers.length
-    ? `<ul class="door-helper-list">${event.helpers.map((helper) => `<li><span><strong>${escapeHtml(helper.name || helper.email)}</strong><span class="muted small">${escapeHtml(helper.email)}</span></span><button type="button" class="text-button" data-action="seller-remove-door-helper" data-listing="${event.listingId}" data-user="${helper.userId}">Remove</button></li>`).join("")}</ul>`
+    ? `<ul class="door-helper-list">${event.helpers.map((helper) => `<li><span><strong>${escapeHtml(helper.email)}</strong></span><button type="button" class="text-button" data-action="seller-remove-door-helper" data-listing="${event.listingId}" data-email="${escapeHtml(helper.email)}">Remove</button></li>`).join("")}</ul>`
     : `<p class="muted small">Only you can scan tickets for this event.</p>`;
   const helperForm = open
     ? `<form class="door-helper-form" data-form="seller-add-door-helper" data-listing="${event.listingId}"><div class="field"><label for="door-helper-email">Their SDSU email</label><input id="door-helper-email" name="email" type="email" required placeholder="name@sdsu.edu" autocomplete="off" /></div><div class="button-row"><button class="primary-button" type="submit">Add helper</button><button class="ghost-button" type="button" data-action="seller-close-door-helper">Cancel</button></div></form>`

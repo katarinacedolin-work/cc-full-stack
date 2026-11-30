@@ -760,8 +760,8 @@ const api = (() => {
     addDoorHelper: (listingId, email) =>
       ccFetch("/tickets/door-helpers", { method: "POST", body: { listingId, email } }),
 
-    removeDoorHelper: (listingId, userId) =>
-      ccFetch(`/tickets/door-helpers/${encodeURIComponent(listingId)}/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+    removeDoorHelper: (listingId, email) =>
+      ccFetch(`/tickets/door-helpers/${encodeURIComponent(listingId)}/${encodeURIComponent(email)}`, { method: "DELETE" }),
 
     /* Selling: messages */
 

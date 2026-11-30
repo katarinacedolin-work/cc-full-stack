@@ -36,9 +36,50 @@ const notifyQuietly = async (notification, alsoReload = []) => {
 // A busy door scans a ticket every second or two. This only stops someone guessing codes.
 const scanLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
 
-// Adding a helper looks an email up with the Integration API. Capping attempts per host keeps
-// this from being used to guess which @sdsu.edu addresses have accounts.
+// After a helper is added, their email is looked up with the Integration API only to send them a
+// notification. This caps those lookups per host; past it, no notification goes out.
 const helperLookupLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+
+// Tells the invited student, if they already have an account. The host never sees the outcome.
+// An invited student without an account just gets access when they sign up with that email.
+const notifyInvitedHelper = async ({ email, listing, listingId, host }) => {
+  try {
+    if (!helperLookupLimiter.check(host.id.uuid).ok) return;
+    let helper;
+    try {
+      helper = (await getIntegrationSdk().users.show({ email })).data.data;
+    } catch (e) {
+      if (e.status === 404) return;
+      throw e;
+    }
+    if (helper.attributes.state !== 'active' || helper.attributes.banned) return;
+    await notifyQuietly({
+      userId: helper.id.uuid,
+      side: 'seller',
+      category: 'orders',
+      setting: 'notifyRequests',
+      title: 'You can scan tickets',
+      body: `${displayNameOf(host)} added you as a door helper for ${listing.attributes.title ||
+        'an event'}. Open Seller Hub at the door to scan.`,
+      emoji: '🎟️',
+      accent: 'coral',
+      action: 'scan',
+      targetId: listingId,
+      dedupeKey: `helper:${listingId}:${helper.id.uuid}`,
+      replace: true,
+    });
+  } catch (e) {
+    log.error(e, 'cc-door-helper-notify-failed', { listingId });
+  }
+};
+
+// An invite is stored by email. It becomes access once its owner is signed in with that address,
+// which campus verification has confirmed they own.
+const claimInvites = user =>
+  store.claimHelperInvites({
+    userId: user.id.uuid,
+    email: String(user.attributes.email || '').toLowerCase(),
+  });
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
@@ -89,6 +130,7 @@ exports.scan = async (req, res) => {
     return;
   }
 
+  await claimInvites(user);
   const { result, ticket } = await store.scan({ code, scannerId });
 
   if (result === 'ok') {
@@ -148,6 +190,7 @@ exports.scan = async (req, res) => {
 exports.door = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   const userId = user.id.uuid;
+  await claimInvites(user);
 
   // A host can have more than one page of listings of every kind. Read them all so a seller with
   // many products or services doesn't lose events from the door page.
@@ -205,11 +248,7 @@ exports.door = async (req, res) => {
         role === 'host'
           ? helperRows
               .filter(row => row.listing_id === listingId)
-              .map(row => ({
-                userId: row.helper_user_id,
-                name: row.helper_name,
-                email: row.helper_email,
-              }))
+              .map(row => ({ email: row.helper_email }))
           : [],
     };
   };
@@ -229,8 +268,7 @@ exports.door = async (req, res) => {
  */
 exports.addHelper = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
-  const { listingId } = req.body || {};
-  const email = String(req.body?.email || '')
+  const { listingId } = req.body || {};  const email = String(req.body?.email || '')
     .trim()
     .toLowerCase();
 
@@ -252,37 +290,11 @@ exports.addHelper = async (req, res) => {
     throw httpError(400, 'not-an-event', 'Door helpers are only for ticketed events.');
   }
 
-  const notFound = httpError(
-    404,
-    'student-not-found',
-    'No student on Campus Connect uses that email. Ask them to sign up first.'
-  );
-  // Checked after the host's own event, and before the account lookup, so every lookup counts.
-  const limit = helperLookupLimiter.check(user.id.uuid);
-  if (!limit.ok) {
-    throw httpError(
-      429,
-      'slow-down',
-      'You have tried a lot of emails. Wait a while and try again.'
-    );
-  }
-
-  let helper;
-  try {
-    helper = (await getIntegrationSdk().users.show({ email })).data.data;
-  } catch (e) {
-    if (e.status === 404) throw notFound;
-    throw e;
-  }
-  if (helper.attributes.state !== 'active' || helper.attributes.banned) throw notFound;
-
+  // Adding a helper only stores the invite. It never checks for an account, and the answer is the
+  // same for every address. Otherwise this form would show which @sdsu.edu emails have accounts.
   const result = await store.addHelper({
     listingId,
     hostId: user.id.uuid,
-    helperUserId: helper.id.uuid,
-    // The host typed this email, so it is all they need to see. A profile name would tell them
-    // who owns an address they only guessed.
-    helperName: '',
     helperEmail: email,
   });
   if (result === 'full') {
@@ -292,33 +304,23 @@ exports.addHelper = async (req, res) => {
       `An event can have up to ${store.MAX_HELPERS} door helpers.`
     );
   }
-  await notifyQuietly({
-    userId: helper.id.uuid,
-    side: 'seller',
-    category: 'orders',
-    setting: 'notifyRequests',
-    title: 'You can scan tickets',
-    body: `${displayNameOf(user)} added you as a door helper for ${listing.attributes.title ||
-      'an event'}. Open Seller Hub at the door to scan.`,
-    emoji: '🎟️',
-    accent: 'coral',
-    action: 'scan',
-    targetId: listingId,
-    dedupeKey: `helper:${listingId}:${helper.id.uuid}`,
-    replace: true,
-  });
   res.status(201).json({ ok: true });
+
+  // After answering, so how long this takes can't give the answer away either.
+  await notifyInvitedHelper({ email, listing, listingId, host: user });
 };
 
 /**
- * DELETE /api/cc/tickets/door-helpers/:listingId/:userId
+ * DELETE /api/cc/tickets/door-helpers/:listingId/:email
  */
 exports.removeHelper = async (req, res) => {
   const { user } = await requireUser(req, res);
   await store.removeHelper({
     listingId: req.params.listingId,
     hostId: user.id.uuid,
-    helperUserId: req.params.userId,
+    helperEmail: String(req.params.email || '')
+      .trim()
+      .toLowerCase(),
   });
   res.json({ ok: true });
 };

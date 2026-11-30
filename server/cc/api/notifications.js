@@ -88,10 +88,12 @@ exports.updateSettings = async (req, res) => {
 
 // An open page asks every few seconds whether anything changed. Checking the session with
 // Sharetribe that often would be wasteful, so the first answer includes a key that proves who
-// is asking. The key only opens this one timestamp, and it expires quickly: every answer hands
-// out a fresh key, so a copied URL (access log, proxy, shared link) stops working within
-// KEY_LIFETIME_MS, including after the student signs out. Once a key has lapsed the request
-// falls back to the session cookie, which is checked with Sharetribe as usual.
+// is asking. The key only opens this one timestamp, and it expires quickly. Only a request
+// with a checked session cookie gets a new key; an answer to a key just repeats that key. So a
+// copied URL (access log, proxy, shared link) stops working within KEY_LIFETIME_MS of the last
+// time the session was checked, including after the student signs out, and cannot be
+// extended by replaying it. Once a key has lapsed the request falls back to the session
+// cookie, which is checked with Sharetribe as usual.
 const configuredSecret = process.env.SHARETRIBE_SDK_CLIENT_SECRET;
 // The placeholder from .env-template is public knowledge, so it can't sign anything.
 const SECRET = configuredSecret && configuredSecret !== 'change-me' ? configuredSecret : '';
@@ -130,19 +132,23 @@ exports.keyIsValid = keyIsValid;
  * GET /api/cc/changes
  * GET /api/cc/changes?user=<id>&key=<key from an earlier answer>
  * Answers { user, key, at }, where `at` moves whenever a message, notification or order of
- * this student changes. The key in the answer is good for about a minute.
+ * this student changes. The key in the answer is good for about a minute. It is only renewed
+ * by a request that carries the session cookie, never by one that presents a key.
  */
 exports.changes = async (req, res) => {
   let userId = String(req.query.user || '');
-  const key = String(req.query.key || '');
+  let key = String(req.query.key || '');
   const known = Boolean(SECRET && userId && key && keyIsValid(key, userId));
   if (!known) {
+    // Only a checked session can start a key. A request that came in on a key is never given
+    // a new one, so a leaked URL can't renew itself: it stops working when it expires.
     ({ userId } = await requireUser(req, res));
+    key = SECRET ? keyFor(userId) : '';
   }
   res.set('Cache-Control', 'no-store');
   res.json({
     user: userId,
-    key: SECRET ? keyFor(userId) : '',
+    key,
     at: await store.changedAt(userId),
   });
 };
