@@ -36,6 +36,10 @@ const notifyQuietly = async (notification, alsoReload = []) => {
 // A busy door scans a ticket every second or two. This only stops someone guessing codes.
 const scanLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
 
+// Adding a helper looks an email up with the Integration API. Capping attempts per host keeps
+// this from being used to guess which @sdsu.edu addresses have accounts.
+const helperLookupLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 });
+
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
   let user;
@@ -253,6 +257,16 @@ exports.addHelper = async (req, res) => {
     'student-not-found',
     'No student on Campus Connect uses that email. Ask them to sign up first.'
   );
+  // Checked after the host's own event, and before the account lookup, so every lookup counts.
+  const limit = helperLookupLimiter.check(user.id.uuid);
+  if (!limit.ok) {
+    throw httpError(
+      429,
+      'slow-down',
+      'You have tried a lot of emails. Wait a while and try again.'
+    );
+  }
+
   let helper;
   try {
     helper = (await getIntegrationSdk().users.show({ email })).data.data;
@@ -266,7 +280,9 @@ exports.addHelper = async (req, res) => {
     listingId,
     hostId: user.id.uuid,
     helperUserId: helper.id.uuid,
-    helperName: helper.attributes.profile?.displayName || '',
+    // The host typed this email, so it is all they need to see. A profile name would tell them
+    // who owns an address they only guessed.
+    helperName: '',
     helperEmail: email,
   });
   if (result === 'full') {
