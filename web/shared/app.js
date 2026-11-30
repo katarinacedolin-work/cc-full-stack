@@ -11,8 +11,18 @@
 
 /* ---------- Drawing ---------- */
 
+/** Seller Hub is only for people on the seller list. Everyone else sees the locked screen. */
+function sellerHubLocked() {
+  return IS_SELLER && !AUTH_VIEW_NAMES.includes(state.view) && !getSeller(myId());
+}
+
+function sellerLockedView() {
+  return `<div class="seller-page"><div class="empty-state seller-locked-state"><div class="empty-shape">${icon("shield", 26)}</div><h1>You don't have access to this page.</h1><p class="muted">Seller Hub is for students who sell on Campus Connect.</p><button type="button" class="text-button" data-action="open-help">Get help</button></div></div>`;
+}
+
 function render() {
-  const view = VIEWS[state.view] || VIEWS[HOME_VIEW];
+  document.body.classList.toggle("seller-locked", sellerHubLocked());
+  const view = sellerHubLocked() ? sellerLockedView : (VIEWS[state.view] || VIEWS[HOME_VIEW]);
   const draft = chatDraft();
   document.querySelector("#app-main").innerHTML = view();
   restoreChatDraft(draft);
@@ -118,11 +128,11 @@ function navigate(view) {
 
 function openHelpModal() {
   renderModal(`<div class="eyebrow">Support</div><h2>Tell us what happened.</h2>
-    <p class="muted">This prototype does not send a real case, but the interaction shows how support should feel: calm, specific and connected to the order.</p>
+    <p class="muted">The team reads this and replies to your SDSU email.</p>
     <form data-form="support">
       <div class="field"><label for="support-topic">What do you need help with?</label><select id="support-topic" name="topic"><option>Question about a booking</option><option>Question about a product pickup</option><option>Safety or trust concern</option><option>Payment or refund question</option></select></div>
       <div class="field"><label for="support-message">Tell us more</label><textarea id="support-message" name="message" required placeholder="Share the details we need to understand."></textarea></div>
-      <div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button><button class="primary-button" type="submit">Create demo case ${icon("arrow")}</button></div>
+      <div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button><button class="primary-button" type="submit">Send ${icon("arrow")}</button></div>
     </form>`);
 }
 
@@ -189,7 +199,7 @@ Object.assign(FORMS, {
   support: async (fields) => {
     await api.createSupportCase(fields);
     closeModal();
-    showToast("Demo support case created. Someone would follow up here.");
+    showToast("Sent. The team will reply to your SDSU email.");
   },
   report: async (fields) => {
     await api.submitReport(fields);
@@ -213,6 +223,7 @@ document.addEventListener("click", (event) => {
   if (state.notificationsOpen && !event.target.closest(".header-popover-anchor")) toggleNotifications(false);
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
+  if (sellerHubLocked() && target.dataset.action !== "open-help" && target.dataset.action !== "close-modal" && target.dataset.action !== "switch-mode" && target.dataset.action !== "sign-out" && target.dataset.action !== "confirm-sign-out") return;
   if (target.dataset.view) return navigate(target.dataset.view);
   const handler = ACTIONS[target.dataset.action];
   if (handler) runOnce(target, handler, target, event);
