@@ -43,15 +43,17 @@ const PEOPLE = {
 
 // Runs one route as one student and returns what it answered. Sharetribe is never needed here,
 // so the SDK is a stand-in that fails if anything calls it.
-const call = async (handler, userId, { body = {}, params = {}, query = {} } = {}) => {
-  const sdk = new Proxy(
-    {},
-    {
-      get: (_, name) => {
-        throw new Error(`Sharetribe should not be called (sdk.${String(name)})`);
-      },
-    }
-  );
+const call = async (handler, userId, { body = {}, params = {}, query = {}, sdk: sdkStub } = {}) => {
+  const sdk =
+    sdkStub ||
+    new Proxy(
+      {},
+      {
+        get: (_, name) => {
+          throw new Error(`Sharetribe should not be called (sdk.${String(name)})`);
+        },
+      }
+    );
   const signedIn = { sdk, user: PEOPLE[userId], userId };
   requireUser.mockResolvedValue(signedIn);
   requireApprovedUser.mockResolvedValue(signedIn);
@@ -323,12 +325,30 @@ maybe('support', () => {
   const casesOf = async userId =>
     (await db.query('select * from support_cases where user_id = $1 order by id', [userId])).rows;
 
+  const orderSdk = ({ customerId, providerId }) => ({
+    transactions: {
+      show: jest.fn().mockResolvedValue({
+        data: {
+          data: {
+            id: { uuid: ORDER_ID },
+            relationships: {
+              customer: { data: { id: { uuid: customerId } } },
+              provider: { data: { id: { uuid: providerId } } },
+            },
+          },
+        },
+      }),
+    },
+  });
+  const ORDER_ID = uuid();
+
   it('keeps a request with who sent it and the order it is about', async () => {
     const sent = await call(support.create, READER, {
+      sdk: orderSdk({ customerId: READER, providerId: POSTER }),
       body: {
         topic: 'Payment or refund question',
         message: '  I was charged twice. ',
-        orderId: 'abc',
+        orderId: ORDER_ID,
       },
     });
     expect(sent).toMatchObject({ status: 201, ok: true });
@@ -338,10 +358,24 @@ maybe('support', () => {
         user_email: 'pshah@sdsu.edu',
         topic: 'Payment or refund question',
         message: 'I was charged twice.',
-        order_id: 'abc',
+        order_id: ORDER_ID,
         status: 'open',
       }),
     ]);
+  });
+
+  it('refuses an order the student is not part of', async () => {
+    const before = (await casesOf(READER)).length;
+    await expect(
+      call(support.create, READER, {
+        sdk: orderSdk({ customerId: POSTER, providerId: STRANGER }),
+        body: { message: 'Not mine', orderId: ORDER_ID },
+      })
+    ).rejects.toMatchObject({ status: 404, code: 'order-not-found' });
+    await expect(
+      call(support.create, READER, { body: { message: 'Not an id', orderId: 'abc' } })
+    ).rejects.toMatchObject({ status: 404, code: 'order-not-found' });
+    expect(await casesOf(READER)).toHaveLength(before);
   });
 
   it('needs a message, and not a huge one', async () => {

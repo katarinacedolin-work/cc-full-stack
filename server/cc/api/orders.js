@@ -194,7 +194,10 @@ const getFlagsFor = async transactionIds => {
 exports.list = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   // Sharetribe accepts `order` (bought) and `sale` (sold). `customer` and `provider` are rejected.
-  const only = req.query.role === 'seller' ? 'sale' : 'order';
+  const isSeller = req.query.role === 'seller';
+  const only = isSeller ? 'sale' : 'order';
+  // `isListedOrder` takes the transaction role, which differs from the query param above.
+  const role = isSeller ? 'provider' : 'customer';
   const response = await sdk.transactions.query({
     only,
     ...TX_INCLUDE,
