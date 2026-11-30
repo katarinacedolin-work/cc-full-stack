@@ -228,22 +228,29 @@ const MAX_HELPERS = 20;
  * @param {Object} helper
  * @returns {Promise<'added'|'full'>}
  */
-exports.addHelper = async ({ listingId, hostId, helperUserId, helperName, helperEmail }) => {
-  const { rows } = await db.query(
-    'select count(*)::int as n from event_door_helpers where listing_id = $1',
-    [listingId]
-  );
-  if (rows[0].n >= MAX_HELPERS) return 'full';
-  await db.query(
-    `insert into event_door_helpers
-       (listing_id, helper_user_id, helper_name, helper_email, host_id)
-     values ($1, $2, $3, $4, $5)
-     on conflict (listing_id, helper_user_id) do update
-       set helper_name = excluded.helper_name, helper_email = excluded.helper_email`,
-    [listingId, helperUserId, helperName, helperEmail, hostId]
-  );
-  return 'added';
-};
+exports.addHelper = ({ listingId, hostId, helperUserId, helperName, helperEmail }) =>
+  db.transaction(async client => {
+    // Concurrent adds for the same event wait here, so the count below can't go stale before
+    // the insert. The lock is released automatically on commit or rollback.
+    await client.query('select pg_advisory_xact_lock(hashtext($1))', [`door-helpers:${listingId}`]);
+    const { rows } = await client.query(
+      `select count(*)::int as n,
+              coalesce(bool_or(helper_user_id = $2), false) as already_helper
+       from event_door_helpers where listing_id = $1`,
+      [listingId, helperUserId]
+    );
+    // Re-adding someone already on the list is an upsert, so it never grows the list past the cap.
+    if (rows[0].n >= MAX_HELPERS && !rows[0].already_helper) return 'full';
+    await client.query(
+      `insert into event_door_helpers
+         (listing_id, helper_user_id, helper_name, helper_email, host_id)
+       values ($1, $2, $3, $4, $5)
+       on conflict (listing_id, helper_user_id) do update
+         set helper_name = excluded.helper_name, helper_email = excluded.helper_email`,
+      [listingId, helperUserId, helperName, helperEmail, hostId]
+    );
+    return 'added';
+  });
 
 exports.removeHelper = ({ listingId, hostId, helperUserId }) =>
   db.query(

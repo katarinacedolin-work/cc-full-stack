@@ -100,6 +100,46 @@ maybe('ticket store', () => {
     );
   });
 
+  it('never lets concurrent adds push an event past the helper cap', async () => {
+    const listingId = id('helper-cap');
+    const results = await Promise.all(
+      Array.from({ length: store.MAX_HELPERS + 10 }, (_, i) =>
+        store.addHelper({
+          listingId,
+          hostId: id('host'),
+          helperUserId: id(`cap-helper-${i}`),
+          helperName: `Helper ${i}`,
+          helperEmail: `helper${i}@sdsu.edu`,
+        })
+      )
+    );
+    expect(results.filter(r => r === 'added')).toHaveLength(store.MAX_HELPERS);
+    expect(results.filter(r => r === 'full')).toHaveLength(10);
+    const { rows } = await db.query(
+      'select count(*)::int as n from event_door_helpers where listing_id = $1',
+      [listingId]
+    );
+    expect(rows[0].n).toBe(store.MAX_HELPERS);
+  });
+
+  it('still lets an existing helper be re-added when the event is at the cap', async () => {
+    const listingId = id('helper-cap-upsert');
+    const helper = i => ({
+      listingId,
+      hostId: id('host'),
+      helperUserId: id(`upsert-helper-${i}`),
+      helperName: `Helper ${i}`,
+      helperEmail: `helper${i}@sdsu.edu`,
+    });
+    for (let i = 0; i < store.MAX_HELPERS; i += 1) {
+      expect(await store.addHelper(helper(i))).toBe('added');
+    }
+    // A retry for someone already on the list succeeds and can update their details.
+    expect(await store.addHelper({ ...helper(0), helperName: 'Renamed' })).toBe('added');
+    // A new helper is still turned away.
+    expect(await store.addHelper(helper(store.MAX_HELPERS))).toBe('full');
+  });
+
   it('cancels a ticket that has not been scanned, and can undo that', async () => {
     const ticket = await store.issue(order('void'));
     expect(await store.voidUnused(id('void'))).toBe('voided');

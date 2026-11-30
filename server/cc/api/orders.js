@@ -16,7 +16,12 @@ const { httpError } = require('../auth/httpError');
 const log = require('../../log');
 const db = require('../db');
 const { parseSlot, durationMinutes } = require('../time');
-const { toCampusOrder, BOOKING_PROCESS, PURCHASE_PROCESS } = require('../orders/mapOrder');
+const {
+  toCampusOrder,
+  isListedOrder,
+  BOOKING_PROCESS,
+  PURCHASE_PROCESS,
+} = require('../orders/mapOrder');
 const { processAliasFor } = require('../listings/mapListing');
 const notifications = require('../notifications/store');
 const { readyKey } = require('../notifications/orderEvents');
@@ -51,6 +56,13 @@ const sharetribeMessage = (error, fallback) => {
   const first = error?.data?.errors?.[0];
   return first?.title || first?.detail || fallback;
 };
+
+// Sharetribe answers 409 when the requested transition isn't allowed from the current state
+// (already moved on, or not part of the process). Anything else is a real failure.
+const TRANSITION_NOT_ALLOWED_CODES = ['transaction-invalid-transition'];
+const isTransitionNotAllowed = error =>
+  error?.status === 409 &&
+  (error?.data?.errors || []).some(err => TRANSITION_NOT_ALLOWED_CODES.includes(err?.code));
 
 const getFlags = async transactionId => {
   const { rows } = await db.query(
@@ -158,9 +170,6 @@ const stripeClientSecret = tx =>
   tx.attributes?.protectedData?.stripePaymentIntents?.default?.stripePaymentIntentClientSecret ||
   null;
 
-// Checkouts that were started but never paid, and questions asked before buying, aren't orders.
-const NOT_AN_ORDER = /transition\/(inquire|request-payment|request-payment-after-inquiry|expire-payment)$/;
-
 const getFlagsFor = async transactionIds => {
   const flags = new Map();
   if (transactionIds.length === 0) return flags;
@@ -191,9 +200,7 @@ exports.list = async (req, res) => {
     perPage: 100,
   });
   const included = response.data.included || [];
-  const transactions = response.data.data.filter(
-    tx => !NOT_AN_ORDER.test(tx.attributes.lastTransition || '')
-  );
+  const transactions = response.data.data.filter(tx => isListedOrder(tx, role));
   const [flags, tickets] = await Promise.all([
     getFlagsFor(transactions.map(tx => tx.id.uuid)),
     ticketsFor(transactions),
@@ -210,6 +217,8 @@ exports.list = async (req, res) => {
 
 /**
  * GET /api/cc/orders/:id
+ * When the buyer opens an order that is still waiting for payment, the response also carries the
+ * Stripe client secret, so they can finish paying after a reload. The seller never gets it.
  */
 exports.show = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
@@ -217,7 +226,13 @@ exports.show = async (req, res) => {
     const { tx, included } = await loadTransaction(sdk, req.params.id);
     assertParticipant(tx, user.id.uuid, 'either');
     const extras = await extrasFor(tx, user.id.uuid);
-    res.json({ order: toCampusOrder(tx, included, extras) });
+    const order = toCampusOrder(tx, included, extras);
+    const isBuyer = tx.relationships?.customer?.data?.id?.uuid === user.id.uuid;
+    if (isBuyer && order.status === 'pending-payment') {
+      res.json({ order, clientSecret: stripeClientSecret(tx) });
+      return;
+    }
+    res.json({ order });
   } catch (e) {
     if (e.status && e.code) throw e;
     throw httpError(404, 'order-not-found', 'That order is no longer here.');
@@ -429,7 +444,19 @@ exports.action = async (req, res) => {
 
   if (action === 'mark-received') {
     const last = tx.attributes.lastTransition || '';
-    transition = /mark-delivered/i.test(last)
+    const delivered = /mark-delivered/i.test(last);
+    // Receipt releases the seller's payout, so it needs the seller to have marked the item ready.
+    if (!delivered) {
+      const flags = await getFlagsOrNone(tx.id.uuid);
+      if (!flags.readyForPickup) {
+        throw httpError(
+          400,
+          'not-ready',
+          'The seller has not marked this order ready for pickup yet.'
+        );
+      }
+    }
+    transition = delivered
       ? 'transition/mark-received'
       : 'transition/mark-received-from-purchased';
   }
@@ -479,13 +506,18 @@ exports.action = async (req, res) => {
       res.json({ order: toCampusOrder(response.data.data, response.data.included || []) });
       return;
     } catch (e) {
+      // Only fall back to the second review when review-1 isn't available from the current state
+      // (the other party already reviewed). Timeouts, 5xx and validation errors must surface as-is,
+      // otherwise review-2 fails from the wrong state and masks the real error.
+      if (!isTransitionNotAllowed(e)) {
+        throw httpError(
+          e.status || 400,
+          'action-failed',
+          sharetribeMessage(e, 'Could not submit your review.')
+        );
+      }
       transition = second;
     }
-  }
-
-  if (action === 'mark-delivered') {
-    // Also set the ready-for-pickup flag used by the Seller Hub UI.
-    await setReadyFlag(tx.id.uuid, true);
   }
 
   try {
@@ -493,6 +525,11 @@ exports.action = async (req, res) => {
       { id: tx.id, transition, params },
       TX_INCLUDE
     );
+    if (action === 'mark-delivered') {
+      // Also set the ready-for-pickup flag used by the Seller Hub UI, only after the transition
+      // actually succeeded so the flag never gets ahead of the transaction state.
+      await setReadyFlag(tx.id.uuid, true).catch(e => log.error(e, 'cc-order-flags-failed'));
+    }
     const extras = await extrasFor(response.data.data, user.id.uuid);
     res.json({ order: toCampusOrder(response.data.data, response.data.included || [], extras) });
   } catch (e) {
@@ -512,41 +549,131 @@ exports.readyForPickup = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   const { tx, included } = await loadTransaction(sdk, req.params.id);
   assertParticipant(tx, user.id.uuid, 'provider');
-  await setReadyFlag(tx.id.uuid, true);
-  await notifyReady(tx, included);
 
-  // Prefer transitioning to mark-delivered when the process allows it. Sharetribe then emails
-  // the buyer itself.
+  // Prefer transitioning to mark-delivered when the process allows it. The ready flag is only
+  // written once we know the order state is consistent with it, so a timeout or other real
+  // Sharetribe failure never leaves the DB saying "ready" while the transaction is still purchased.
+  let order;
   try {
     const response = await sdk.transactions.transition(
       { id: tx.id, transition: 'transition/mark-delivered', params: {} },
       TX_INCLUDE
     );
-    res.json({
-      order: toCampusOrder(response.data.data, response.data.included || [], {
-        readyForPickup: true,
-      }),
+    await setReadyFlag(tx.id.uuid, true);
+    order = toCampusOrder(response.data.data, response.data.included || [], {
+      readyForPickup: true,
     });
   } catch (e) {
-    // The order can't take that step from where it is. A message still reaches the buyer by
-    // email.
-    try {
-      await sdk.messages.send({
-        transactionId: tx.id,
-        content: 'Your order is ready for pickup.',
-      });
-    } catch (messageError) {
-      // Non-fatal.
+    if (!isTransitionNotAllowed(e)) {
+      // Transient or unknown failure: let the client retry instead of faking success.
+      log.error(e, 'cc-ready-for-pickup-failed');
+      throw httpError(
+        e.status || 500,
+        'action-failed',
+        sharetribeMessage(e, 'Could not mark that order ready. Please try again.')
+      );
     }
-    const flags = { readyForPickup: true };
-    res.json({ order: toCampusOrder(tx, included, flags) });
+    // The transition isn't available (e.g. already delivered, or the process has no such
+    // transition), so the seller notice alone is the intended outcome.
+    await setReadyFlag(tx.id.uuid, true);
+    order = toCampusOrder(tx, included, { readyForPickup: true });
+  }
+
+  await notifyReady(tx, included);
+
+  try {
+    await sdk.messages.send({
+      transactionId: tx.id,
+      content: 'Your order is ready for pickup.',
+    });
+  } catch (e) {
+    // Non-fatal.
+  }
+  res.json({ order });
+};
+
+const OPERATOR_TEXT_MAX = 1000;
+
+/**
+ * Decides whether the provider may trigger an operator-only transition right now.
+ * These transitions run with Integration API credentials (payout, full refund), so the order's
+ * state and timing must be verified here; the caller being the provider is not enough.
+ *
+ * @param {Object} tx Sharetribe transaction
+ * @param {Object} [booking] Included booking entity
+ * @param {string} processName Process name without the alias/version
+ * @param {string} action 'cancel' | 'complete'
+ * @returns {string} The transition to run
+ * @throws {Error} httpError when the action is not allowed
+ */
+const operatorTransitionFor = (tx, booking, processName, action) => {
+  const last = tx.attributes?.lastTransition || '';
+
+  if (action === 'complete') {
+    // Completing releases the payout, so it only makes sense for an accepted booking whose
+    // session has already ended. Tickets are completed by scanning them at the door and
+    // purchases by the buyer confirming receipt.
+    if (processName === TICKET_PROCESS) {
+      throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
+    }
+    if (processName !== BOOKING_PROCESS) {
+      throw httpError(
+        400,
+        'operator-action-not-allowed',
+        'The buyer confirms receipt to complete this order.'
+      );
+    }
+    if (last !== 'transition/accept') {
+      throw httpError(409, 'wrong-order-state', 'This order is not ready to be completed.');
+    }
+    const end = booking?.attributes?.end;
+    const endTime = end ? new Date(end).getTime() : NaN;
+    if (!Number.isFinite(endTime) || endTime > Date.now()) {
+      throw httpError(
+        409,
+        'session-not-finished',
+        'You can complete a booking after the session has ended.'
+      );
+    }
+    return 'transition/operator-complete';
+  }
+
+  // Cancel issues a full refund, so it is only allowed before the order is fulfilled.
+  const cancellable =
+    processName === BOOKING_PROCESS
+      ? last === 'transition/accept'
+      : (processName === PURCHASE_PROCESS || processName === TICKET_PROCESS) &&
+        last === 'transition/confirm-payment';
+  if (!cancellable) {
+    throw httpError(409, 'wrong-order-state', 'This order can no longer be cancelled.');
+  }
+  return 'transition/cancel';
+};
+
+/**
+ * After a failed cancel, checks with Sharetribe whether the order was cancelled anyway (a
+ * timeout after the refund went through, or an order already cancelled in Console). Only an
+ * order that is confirmed not cancelled may get its ticket back. When Sharetribe can't be
+ * reached the ticket stays void: the seller can retry the cancel, and a refunded buyer is never
+ * left holding a working code.
+ *
+ * @param {UUID} id Transaction id
+ * @returns {Promise<boolean>} true when the order is still not cancelled
+ */
+const refundDidNotHappen = async id => {
+  try {
+    const response = await getIntegrationSdk().transactions.show({ id });
+    return !/cancel/.test(response.data.data.attributes?.lastTransition || '');
+  } catch (e) {
+    log.error(e, 'ticket-restore-check-failed', { transactionId: id.uuid });
+    return false;
   }
 };
 
 /**
  * POST /api/cc/orders/:id/operator/:action
  * Seller-facing buttons that only the operator can run in default processes.
- * Actions: cancel, complete
+ * Actions: cancel, complete (bookings only, after the session has ended)
  */
 exports.operatorAction = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
@@ -556,22 +683,21 @@ exports.operatorAction = async (req, res) => {
   const processName = (tx.attributes.processName || '').split('/')[0];
   const action = req.params.action;
   const isTicket = processName === TICKET_PROCESS;
-  let transition;
-  if (action === 'cancel') {
-    transition = 'transition/cancel';
-  } else if (action === 'complete' && isTicket) {
-    throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
-  } else if (action === 'complete') {
-    transition =
-      processName === BOOKING_PROCESS
-        ? 'transition/operator-complete'
-        : 'transition/operator-mark-delivered';
-  } else {
+  if (action !== 'cancel' && action !== 'complete') {
     throw httpError(400, 'unknown-action', 'That operator action is not supported.');
   }
+  if (action === 'complete' && isTicket) {
+    throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
+  }
+  const booking = included.find(entity => entity.type === 'booking');
+  const transition = operatorTransitionFor(tx, booking, processName, action);
 
-  const reason = String(req.body?.reason || '').trim();
-  const message = String(req.body?.message || '').trim();
+  const reason = String(req.body?.reason || '')
+    .trim()
+    .slice(0, OPERATOR_TEXT_MAX);
+  const message = String(req.body?.message || '')
+    .trim()
+    .slice(0, OPERATOR_TEXT_MAX);
 
   // The code stops working before the refund starts, so a cancelled ticket can't be scanned
   // in between.
@@ -589,17 +715,19 @@ exports.operatorAction = async (req, res) => {
 
   try {
     const integrationSdk = getIntegrationSdk();
+    // transition/cancel and transition/operator-complete have no
+    // :action/update-protected-data, so passing protectedData would be rejected by Sharetribe.
+    // The message is delivered to the customer as a chat message below instead.
     await integrationSdk.transactions.transition({
       id: tx.id,
       transition,
-      params:
-        reason || message
-          ? { protectedData: { operatorReason: reason, operatorMessage: message } }
-          : {},
+      params: {},
     });
   } catch (e) {
-    if (voided === 'voided') {
-      // The refund did not happen, so the ticket is good again.
+    // A 4xx means Sharetribe answered and refused. A timeout, a 5xx, or a 409 (another cancel
+    // won the race) may mean the refund went through, so those never restore the ticket.
+    const refused = e.status >= 400 && e.status < 500 && e.status !== 409;
+    if (voided === 'voided' && refused && (await refundDidNotHappen(tx.id))) {
       await ticketStore.restore(tx.id.uuid);
     }
     throw httpError(
@@ -609,9 +737,15 @@ exports.operatorAction = async (req, res) => {
     );
   }
 
-  if (message) {
+  // The reason and the note are both explanations for the buyer, so a reason picked with a blank
+  // note must still reach them. Cancel is the only action that carries either value.
+  const buyerNotice =
+    action === 'cancel' && reason
+      ? `Order cancelled: ${reason}${message ? `. ${message}` : ''}`
+      : message;
+  if (buyerNotice) {
     try {
-      await sdk.messages.send({ transactionId: tx.id, content: message });
+      await sdk.messages.send({ transactionId: tx.id, content: buyerNotice });
     } catch (e) {
       // Non-fatal.
     }
