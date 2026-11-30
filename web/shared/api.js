@@ -281,24 +281,30 @@ const api = (() => {
   const NO_CHANGES = { user: "", key: "", at: null, known: false };
   let changes = NO_CHANGES;
   let changesTimer = null;
+  /** Bumped whenever watching stops, so a poll that was in flight at that moment can tell it is stale. */
+  let changesGeneration = 0;
 
   /** Asks whether a message, notification or order changed since the last time, and tells the listeners if so. */
   async function checkForChanges() {
     if (document.visibilityState !== "visible") return;
+    const generation = changesGeneration;
     try {
       const query = changes.key ? `?user=${encodeURIComponent(changes.user)}&key=${encodeURIComponent(changes.key)}` : "";
       const next = await ccFetch(`/changes${query}`);
+      /* The student changed (sign-out or login) while this was in flight: its answer belongs to the previous student. */
+      if (generation !== changesGeneration) return;
       const changed = changes.known && next.at !== changes.at;
       changes = { ...next, known: true };
       if (changed) emit({ type: "changed" });
     } catch (error) {
       /* Signed out: stop watching, and forget the student, until someone signs in. Anything else is tried again next round. */
-      if (error.status === 401) stopWatchingChanges();
+      if (error.status === 401 && generation === changesGeneration) stopWatchingChanges();
     }
   }
 
   /** Stops polling and forgets whose changes were being followed, so the next student starts clean. */
   function stopWatchingChanges() {
+    changesGeneration += 1;
     window.clearInterval(changesTimer);
     changesTimer = null;
     document.removeEventListener("visibilitychange", checkForChanges);
