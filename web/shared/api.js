@@ -206,6 +206,7 @@ const api = (() => {
     if (!response.ok) {
       const error = new Error(payload?.error?.message || "Something went wrong. Please try again.");
       error.status = response.status;
+      error.code = payload?.error?.code;
       throw error;
     }
     return payload;
@@ -273,22 +274,37 @@ const api = (() => {
   /* ---------- Changes that arrive on their own ---------- */
 
   const CHANGES_EVERY_MS = 20000;
-  let changes = { user: "", key: "", at: null, known: false };
+  const NO_CHANGES = { user: "", key: "", at: null, known: false };
+  let changes = NO_CHANGES;
   let changesTimer = null;
+  /** Bumped whenever watching stops, so a poll that was in flight at that moment can tell it is stale. */
+  let changesGeneration = 0;
 
   /** Asks whether a message, notification or order changed since the last time, and tells the listeners if so. */
   async function checkForChanges() {
     if (document.visibilityState !== "visible") return;
+    const generation = changesGeneration;
     try {
       const query = changes.key ? `?user=${encodeURIComponent(changes.user)}&key=${encodeURIComponent(changes.key)}` : "";
       const next = await ccFetch(`/changes${query}`);
+      /* The student changed (sign-out or login) while this was in flight: its answer belongs to the previous student. */
+      if (generation !== changesGeneration) return;
       const changed = changes.known && next.at !== changes.at;
       changes = { ...next, known: true };
       if (changed) emit({ type: "changed" });
     } catch (error) {
-      /* Signed out: there is nothing to watch until the page loads again. Anything else is tried again next round. */
-      if (error.status === 401) window.clearInterval(changesTimer);
+      /* Signed out: stop watching, and forget the student, until someone signs in. Anything else is tried again next round. */
+      if (error.status === 401 && generation === changesGeneration) stopWatchingChanges();
     }
+  }
+
+  /** Stops polling and forgets whose changes were being followed, so the next student starts clean. */
+  function stopWatchingChanges() {
+    changesGeneration += 1;
+    window.clearInterval(changesTimer);
+    changesTimer = null;
+    document.removeEventListener("visibilitychange", checkForChanges);
+    changes = NO_CHANGES;
   }
 
   function watchForChanges() {
@@ -296,6 +312,47 @@ const api = (() => {
     changesTimer = window.setInterval(checkForChanges, CHANGES_EVERY_MS);
     document.addEventListener("visibilitychange", checkForChanges);
     checkForChanges();
+  }
+
+  /** A different student is now signed in on this page: start over with their session, and watch again if anyone is listening. */
+  function restartWatchingChanges() {
+    stopWatchingChanges();
+    if (listeners.size) watchForChanges();
+  }
+
+  /**
+   * Away mode is stored on the Sharetribe profile. The mock settings object is rebuilt on
+   * every load, so without this the toggle reads off while the listings stay closed.
+   */
+  async function syncAwayMode(settings) {
+    try {
+      const { session } = await ccFetch("/session");
+      if (session && typeof session.awayMode === "boolean") settings.awayMode = session.awayMode;
+    } catch {
+      // Sharetribe is not configured. The in-memory flag is the source of truth.
+    }
+    return settings;
+  }
+
+  /** Demo listings only. Live listings are paused by POST /listings/away, which must succeed first. */
+  function applyMockAway(away) {
+    db.listings.filter((listing) => listing.sellerId === db.seller.id).forEach((listing) => {
+      if (away && (listing.status || "active") === "active") {
+        Object.assign(listing, { status: "paused", awayPaused: true });
+      } else if (!away && listing.awayPaused) {
+        Object.assign(listing, { status: "active", awayPaused: undefined });
+      }
+    });
+  }
+
+  /** Times this browser already booked, so the picker and checkout agree until the page reloads. */
+  function withoutBookedSlots(listingId, slots) {
+    const taken = new Set(
+      db.buyer.orders
+        .filter((order) => order.listingId === listingId && order.kind === "service" && order.date && order.time && OPEN_STATUSES.includes(order.status))
+        .map((order) => `${order.date}|${order.time}`)
+    );
+    return (slots || []).filter((slot) => !taken.has(`${slot.date}|${slot.time}`));
   }
 
   const endpoints = {
@@ -313,17 +370,21 @@ const api = (() => {
       } catch {
         // Already signed out is fine.
       }
+      stopWatchingChanges();
     },
     signup: async (fields) => {
       const { session } = await ccFetch("/signup", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     login: async (fields) => {
       const { session } = await ccFetch("/login", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     signupWithGoogle: async (fields) => {
       const { session } = await ccFetch("/signup-with-google", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     requestPasswordReset: (email) => ccFetch("/password-reset/request", { method: "POST", body: { email } }),
@@ -340,29 +401,37 @@ const api = (() => {
     getStores: async () => {
       try {
         const { stores } = await ccFetch("/stores");
-        return stores;
+        // Empty is a real result: anonymous browse and a seller with no store.
+        return Array.isArray(stores) ? stores : [];
       } catch {
         return [];
       }
     },
-    /** Services booked from weekly hours also carry `nextOpening` ({ date, time } or null). */
+    /**
+     * Services booked from weekly hours also carry `nextOpening` ({ date, time } or null).
+     * A failed `/listings` request is an error. Seed listings must not stand in for the live catalog.
+     */
     getListings: async () => {
-      try {
-        const mine = document.body.dataset.mode === "seller";
-        const { listings } = await ccFetch(`/listings${mine ? "?mine=1" : ""}`);
-        return listings.map((listing) =>
-          usesWeeklyHours(listing) ? { ...listing, nextOpening: weeklySlots(listing)[0] || null } : listing
-        );
-      } catch {
-        return db.listings.map((listing) =>
-          usesWeeklyHours(listing) ? { ...listing, nextOpening: weeklySlots(listing)[0] || null } : listing
-        );
-      }
+      const mine = document.body.dataset.mode === "seller";
+      const { listings } = await ccFetch(`/listings${mine ? "?mine=1" : ""}`);
+      if (!Array.isArray(listings)) fail("Could not load listings.");
+      return listings.map((listing) =>
+        usesWeeklyHours(listing) ? { ...listing, nextOpening: weeklySlots(listing)[0] || null } : listing
+      );
     },
-    /** Open times for a service. `duration` is set when times come from weekly hours, so the picker shows a full calendar. */
-    getAvailability: (listingId) => {
-      const listing = find(db.listings, listingId, "listing");
-      return usesWeeklyHours(listing) ? { duration: durationMinutes(listing), slots: weeklySlots(listing) } : { duration: null, slots: fixedSlots(listing) };
+    /**
+     * Open times for a service. `duration` is set for a full calendar.
+     * Seed listings stay on the demo calendar. Every other id is a Sharetribe listing.
+     */
+    getAvailability: async (listingId) => {
+      const local = db.listings.find((listing) => listing.id === listingId);
+      if (local) {
+        return usesWeeklyHours(local)
+          ? { duration: durationMinutes(local), slots: weeklySlots(local) }
+          : { duration: null, slots: fixedSlots(local) };
+      }
+      const availability = await ccFetch(`/listings/${encodeURIComponent(listingId)}/availability`);
+      return { duration: availability.duration ?? null, slots: withoutBookedSlots(listingId, availability.slots) };
     },
 
     createListing: async (fields) => {
@@ -514,6 +583,15 @@ const api = (() => {
         body: { listingId, date, time, quantity, paymentMethodId, note }
       });
       return payload;
+    },
+
+    /**
+     * One of the buyer's own orders. While it is still waiting for payment, the reply also has
+     * the Stripe `clientSecret` needed to finish paying, for example after a reload.
+     */
+    getOrderForPayment: async (orderId) => {
+      const { order, clientSecret } = await ccFetch(`/orders/${encodeURIComponent(orderId)}`);
+      return { order, clientSecret: clientSecret || null };
     },
 
     confirmOrderPayment: async (orderId) => {
@@ -709,29 +787,31 @@ const api = (() => {
 
     /* Selling: settings, hours and calendar */
 
-    /** The notification switches come from the server. The rest is still mock. */
-    getSellerSettings: async () => ({ ...db.seller.settings, ...(await getNotifySettings()) }),
+    getSellerSettings: async () => {
+      await syncAwayMode(db.seller.settings);
+      return { ...db.seller.settings, ...(await getNotifySettings()) };
+    },
 
     /** Turning `awayMode` on pauses every active listing. Turning it off brings those same listings back. */
     updateSellerSettings: async (changes) => {
       const settings = db.seller.settings;
+      // Read the saved flag before applying the click. A reload leaves the mock at off,
+      // and treating that as the previous value would close more listings instead of restoring them.
+      if ("awayMode" in changes) await syncAwayMode(settings);
       const wasAway = settings.awayMode;
       await saveNotifySettings(changes);
-      Object.assign(settings, pick(changes, Object.keys(settings).filter((key) => !NOTIFY_KEYS.includes(key))));
-      if ("awayMode" in changes && settings.awayMode !== wasAway) {
+      const next = pick(changes, Object.keys(settings).filter((key) => !NOTIFY_KEYS.includes(key)));
+      if ("awayMode" in next && next.awayMode !== wasAway) {
         try {
-          await ccFetch("/listings/away", { method: "POST", body: { away: settings.awayMode } });
-        } catch {
-          // Fall back to the in-memory pause when Sharetribe is not configured.
-          db.listings.filter((listing) => listing.sellerId === db.seller.id).forEach((listing) => {
-            if (settings.awayMode && (listing.status || "active") === "active") {
-              Object.assign(listing, { status: "paused", awayPaused: true });
-            } else if (!settings.awayMode && listing.awayPaused) {
-              Object.assign(listing, { status: "active", awayPaused: undefined });
-            }
-          });
+          await ccFetch("/listings/away", { method: "POST", body: { away: next.awayMode } });
+        } catch (error) {
+          // Only the demo, with no Sharetribe keys, may pause in-memory listings.
+          // Any other failure leaves the toggle where it was so the seller is not told it worked.
+          if (error.code !== "sharetribe-not-configured") throw error;
+          applyMockAway(next.awayMode);
         }
       }
+      Object.assign(settings, next);
       return endpoints.getSellerSettings();
     },
 
@@ -760,14 +840,29 @@ const api = (() => {
     },
 
     /** `changes`: name, handle, tagline, emoji, accent, announcement, about, policies, collections. */
-    updateStore: (id, changes) => {
-      const store = find(db.stores, id, "store");
-      if (store.sellerId !== me().id) fail("Only the owner can change that store.");
-      const fields = pick(changes, ["name", "handle", "tagline", "emoji", "accent", "announcement", "about", "policies", "collections"]);
+    updateStore: async (id, changes) => {
+      const fields = pick(changes, [
+        "name", "handle", "tagline", "emoji", "accent", "announcement", "about", "policies", "collections"
+      ]);
       if ("name" in fields && !String(fields.name).trim()) fail("Give the store a name.");
       if (fields.handle) fields.handle = fields.handle.replace(/^@?/, "@");
-      if (fields.collections) fields.collections = fields.collections.filter((collection) => collection.name.trim()).map((collection) => ({ name: collection.name.trim(), listingIds: collection.listingIds }));
-      return Object.assign(store, fields);
+      if (fields.collections) {
+        fields.collections = fields.collections
+          .filter((collection) => String(collection.name || "").trim())
+          .map((collection) => ({ name: collection.name.trim(), listingIds: collection.listingIds || [] }));
+      }
+      try {
+        const { store } = await ccFetch(`/stores/${encodeURIComponent(id)}`, { method: "PUT", body: fields });
+        return store;
+      } catch (error) {
+        // Seed data is only used when the stores API is unreachable. A store that exists
+        // only on the seller's profile is not in that list, so the API error is shown.
+        const offline = !error.status || error.status >= 500;
+        const store = offline ? db.stores.find((entry) => entry.id === id) : null;
+        if (!store) throw error;
+        if (store.sellerId !== me().id) fail("Only the owner can change that store.");
+        return Object.assign(store, fields);
+      }
     },
 
     /* Selling: payouts */

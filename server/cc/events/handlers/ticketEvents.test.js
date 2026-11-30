@@ -48,6 +48,17 @@ describe('ticketEvents', () => {
     expect(issueFor).toHaveBeenCalledWith({ id: { uuid: 'tx-1' } }, []);
   });
 
+  it('does not issue a ticket for an order that was refunded before the event was handled', async () => {
+    sdk.transactions.show.mockResolvedValue({
+      data: {
+        data: { id: { uuid: 'tx-1' }, attributes: { lastTransition: 'transition/cancel' } },
+        included: [],
+      },
+    });
+    await ticketEvents(transitioned('transition/confirm-payment'));
+    expect(issueFor).not.toHaveBeenCalled();
+  });
+
   it('does not ask Sharetribe again when the web service already issued the ticket', async () => {
     store.findByTransaction.mockResolvedValue({ code: 'K7M3QX9RTB' });
     await ticketEvents(transitioned('transition/confirm-payment'));

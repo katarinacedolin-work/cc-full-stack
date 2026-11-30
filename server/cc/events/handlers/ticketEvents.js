@@ -25,7 +25,11 @@ const onTransition = async tx => {
       id: tx.id,
       include: ['listing', 'customer', 'provider'],
     });
-    await issueFor(response.data.data, response.data.included || []);
+    const current = response.data.data;
+    // The event can arrive late. If the order was refunded in the meantime there is no ticket
+    // to issue, and the cancel event (or the refund itself) has already voided nothing.
+    if (/cancel/.test(current.attributes?.lastTransition || '')) return;
+    await issueFor(current, response.data.included || []);
     return;
   }
   if (last === 'transition/cancel') {

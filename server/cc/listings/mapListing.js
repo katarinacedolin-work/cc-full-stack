@@ -46,6 +46,55 @@ const eventFields = publicData => {
   };
 };
 
+// Cover colors the Campus Connect CSS actually styles. Anything else is a class-attribute breakout.
+const ACCENTS = ['coral', 'lilac', 'butter', 'sky', 'mint', 'cobalt'];
+
+// A cover emoji is a short run of symbols. ASCII can spell a tag, a quote, or an
+// event handler, so letters, spaces, and markup are all rejected.
+const EMOJI_MAX = 16;
+
+const isEmoji = value => {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text || text.length > EMOJI_MAX) return false;
+  for (const char of text) {
+    if (char.codePointAt(0) < 0x80) return false;
+  }
+  return true;
+};
+
+/**
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string} an allowlisted accent class
+ */
+const accentOf = (value, fallback) =>
+  ACCENTS.includes(value) ? value : ACCENTS.includes(fallback) ? fallback : 'butter';
+
+/**
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string} a cover emoji that cannot be interpreted as HTML
+ */
+const emojiOf = (value, fallback) => {
+  if (isEmoji(value)) return value.trim();
+  if (isEmoji(fallback)) return fallback.trim();
+  return '✦';
+};
+
+/**
+ * Non-negative whole quantity. Zero means sold out and is kept.
+ * A missing or non-numeric value uses `fallback` (1 when a new listing omits stock).
+ *
+ * @param {*} value
+ * @param {number} [fallback=0]
+ * @returns {number}
+ */
+const wholeQuantity = (value, fallback = 0) => {
+  if (value == null || value === '') return fallback;
+  const parsed = Math.floor(Number(value));
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : fallback;
+};
+
 /**
  * A plan that leaves every hour of the week open. Service listings get it when they are
  * created, so they can be booked before the seller has set weekly hours.
@@ -72,6 +121,13 @@ const stockFrom = (listing, included = []) => {
   return stock ? Number(stock.attributes?.quantity) : null;
 };
 
+/**
+ * Seller Hub pause and away mode both close the Sharetribe listing. Sharetribe has no
+ * paused state, and the hub's tabs, labels, and pause toggle all read `paused`.
+ *
+ * @param {string} state Sharetribe listing state
+ * @returns {string} Campus Connect status
+ */
 const statusFromSharetribe = state => {
   if (state === 'published') return 'active';
   // The pages call a listing that is closed to buyers "paused".
@@ -79,6 +135,9 @@ const statusFromSharetribe = state => {
   if (state === 'draft' || state === 'pendingApproval') return 'draft';
   return state || 'draft';
 };
+
+/** A deleted listing is closed on Sharetribe and flagged so it is not shown as paused. */
+const isRemovedListing = listing => Boolean(listing?.attributes?.publicData?.removed);
 
 const authorFrom = (listing, included = []) => {
   const authorRef = listing.relationships?.author?.data;
@@ -90,12 +149,13 @@ const authorFrom = (listing, included = []) => {
   );
 };
 
+const imageEntity = (ref, included) =>
+  included.find(entity => entity.type === ref.type && entity.id?.uuid === ref.id?.uuid);
+
 const imagesFrom = (listing, included = []) => {
   const refs = listing.relationships?.images?.data || [];
   return refs
-    .map(ref =>
-      included.find(entity => entity.type === ref.type && entity.id?.uuid === ref.id?.uuid)
-    )
+    .map(ref => imageEntity(ref, included))
     .filter(Boolean)
     .map(image => {
       const variants = image.attributes?.variants || {};
@@ -107,6 +167,42 @@ const imagesFrom = (listing, included = []) => {
       return preferred?.url || null;
     })
     .filter(Boolean);
+};
+
+// Largest first. A duplicate has to re-upload bytes, and the card crop is too small for that.
+const IMAGE_SOURCE_VARIANTS = [
+  'scaled-xlarge',
+  'scaled-large',
+  'default',
+  'scaled-medium',
+  'listing-card',
+  'landscape-crop',
+];
+
+const httpsUrl = value =>
+  typeof value === 'string' && value.startsWith('https://') ? value : null;
+
+/**
+ * HTTPS URLs for each listing image, in listing order. Null when that photo has no usable URL.
+ * An image id can belong to only one listing, so a copy downloads these and uploads them again.
+ *
+ * @param {Object} listing Sharetribe listing resource
+ * @param {Array<Object>} [included]
+ * @returns {Array<string|null>}
+ */
+exports.listingImageSourceUrls = (listing, included = []) => {
+  const refs = listing.relationships?.images?.data || [];
+  return refs.map(ref => {
+    const variants = imageEntity(ref, included)?.attributes?.variants || {};
+    for (const name of IMAGE_SOURCE_VARIANTS) {
+      const url = httpsUrl(variants[name]?.url);
+      if (url) return url;
+    }
+    const ranked = Object.values(variants)
+      .filter(variant => httpsUrl(variant?.url))
+      .sort((a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0));
+    return httpsUrl(ranked[0]?.url);
+  });
 };
 
 const initialsOf = name =>
@@ -158,8 +254,9 @@ exports.toCampusListing = (listing, included = []) => {
     campus: 'SDSU',
     verified: true,
     status: statusFromSharetribe(attrs.state),
-    accent: publicData.accent || 'cobalt',
-    emoji: publicData.emoji || DEFAULT_EMOJI[publicData.kind] || DEFAULT_EMOJI.product,
+    ...(publicData.awayPaused ? { awayPaused: true } : {}),
+    accent: accentOf(publicData.accent, 'cobalt'),
+    emoji: emojiOf(publicData.emoji, DEFAULT_EMOJI[publicData.kind] || DEFAULT_EMOJI.product),
     meeting: publicData.meeting || '',
     availability: publicData.availability || '',
     merchandiseType: publicData.merchandiseType || null,
@@ -181,14 +278,30 @@ exports.toCampusListing = (listing, included = []) => {
 };
 
 /**
+ * Store id that may be written onto a listing. Only an id in `ownedStoreIds`
+ * (the signed-in seller's stores) is kept. Anything else, including a missing
+ * allow-list, becomes null so publicData cannot point at someone else's shop.
+ *
+ * @param {string|null|undefined} storeId
+ * @param {Array<string>|undefined} ownedStoreIds
+ * @returns {string|null}
+ */
+const publicStoreId = (storeId, ownedStoreIds) => {
+  if (storeId == null || storeId === '' || !Array.isArray(ownedStoreIds)) return null;
+  const id = String(storeId);
+  return ownedStoreIds.includes(id) ? id : null;
+};
+
+/**
  * Builds the Sharetribe ownListings create/update payload from a Campus Connect form.
  *
  * @param {Object} fields Campus Connect listing fields
  * @param {Object} [options]
  * @param {string} [options.currency]
+ * @param {Array<string>} [options.ownedStoreIds] stores on the signed-in seller's profile
  * @returns {Object} Sharetribe listing attributes
  */
-exports.toSharetribeAttrs = (fields, { currency = 'USD' } = {}) => {
+exports.toSharetribeAttrs = (fields, { currency = 'USD', ownedStoreIds } = {}) => {
   const kind =
     fields.kind === 'service' ? 'service' : fields.kind === 'ticket' ? 'ticket' : 'product';
   const price = Number(fields.price);
@@ -198,12 +311,12 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD' } = {}) => {
     unit:
       fields.unit ||
       (kind === 'service' ? fields.duration || 'hour' : kind === 'ticket' ? 'ticket' : 'each'),
-    accent: fields.accent || DEFAULT_ACCENT[kind],
-    emoji: fields.emoji || DEFAULT_EMOJI[kind],
+    accent: accentOf(fields.accent, DEFAULT_ACCENT[kind] || 'butter'),
+    emoji: emojiOf(fields.emoji, DEFAULT_EMOJI[kind] || DEFAULT_EMOJI.product),
     // For a ticket these two are worked out from the event's time and place when it is read.
     meeting: kind === 'ticket' ? '' : fields.meeting || '',
     availability: kind === 'ticket' ? '' : fields.availability || '',
-    storeId: fields.storeId || null,
+    storeId: publicStoreId(fields.storeId, ownedStoreIds),
     collection: fields.collection || null,
     listingType: fields.listingType || kind,
     transactionProcessAlias: PROCESS_ALIAS[kind],
@@ -213,10 +326,8 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD' } = {}) => {
   if (kind === 'product') {
     publicData.merchandiseType = fields.merchandiseType || 'resale';
     publicData.condition = fields.condition || 'Good condition';
-    publicData.quantityAvailable = Math.max(
-      0,
-      Math.floor(Number(fields.quantityAvailable ?? fields.quantity)) || 1
-    );
+    // || would treat 0 as missing and save a sold-out product as still in stock.
+    publicData.quantityAvailable = wholeQuantity(fields.quantityAvailable ?? fields.quantity, 1);
   }
   if (kind === 'service') {
     publicData.certification = fields.certification || null;
@@ -254,6 +365,10 @@ exports.processAliasFor = listing => {
   );
 };
 
+exports.accentOf = accentOf;
+exports.emojiOf = emojiOf;
+exports.wholeQuantity = wholeQuantity;
 exports.PROCESS_ALIAS = PROCESS_ALIAS;
 exports.UNIT_TYPE = UNIT_TYPE;
 exports.TIMEZONE = TIMEZONE;
+exports.isRemovedListing = isRemovedListing;
