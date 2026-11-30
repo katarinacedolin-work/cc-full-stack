@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { httpError } = require('../auth/httpError');
 const store = require('../notifications/store');
+const { accentOf, emojiOf } = require('../listings/mapListing');
 const { requireUser } = require('./requireUser');
 
 const sideOf = req => (req.query.side === 'seller' ? 'seller' : 'buyer');
@@ -25,8 +26,9 @@ const toNotification = row => {
     title: row.title,
     body: row.body,
     at: new Date(row.created_at).toISOString(),
-    emoji: row.emoji || '🔔',
-    accent: row.accent || 'cobalt',
+    // Both come from listing data and end up in the bell's markup, so only known-safe values leave.
+    emoji: emojiOf(row.emoji, '🔔'),
+    accent: accentOf(row.accent, 'cobalt'),
     action: row.action,
   };
   const field = TARGET_FIELD[row.action];
@@ -86,33 +88,54 @@ exports.updateSettings = async (req, res) => {
 
 // An open page asks every few seconds whether anything changed. Checking the session with
 // Sharetribe that often would be wasteful, so the first answer includes a key that proves who
-// is asking. The key only opens this one timestamp.
+// is asking. The key only opens this one timestamp, and it expires quickly: every answer hands
+// out a fresh key, so a copied URL (access log, proxy, shared link) stops working within
+// KEY_LIFETIME_MS, including after the student signs out. Once a key has lapsed the request
+// falls back to the session cookie, which is checked with Sharetribe as usual.
 const configuredSecret = process.env.SHARETRIBE_SDK_CLIENT_SECRET;
 // The placeholder from .env-template is public knowledge, so it can't sign anything.
 const SECRET = configuredSecret && configuredSecret !== 'change-me' ? configuredSecret : '';
 
-const keyFor = userId =>
+// Long enough for a few polls (every 20 seconds), short enough that a leaked key is of little use.
+const KEY_LIFETIME_MS = 60 * 1000;
+
+const sign = (userId, expiresAt) =>
   crypto
     .createHmac('sha256', SECRET)
-    .update(`cc-changes:${userId}`)
+    .update(`cc-changes:${userId}:${expiresAt}`)
     .digest('hex');
 
-const sameKey = (given, expected) => {
-  const a = Buffer.from(String(given));
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+/** A key for this student that stops working KEY_LIFETIME_MS from `now`. Format: `<expiry>.<mac>`. */
+const keyFor = (userId, now = Date.now()) => {
+  const expiresAt = now + KEY_LIFETIME_MS;
+  return `${expiresAt}.${sign(userId, expiresAt)}`;
 };
+
+/** Whether `key` was issued for this student and has not expired. */
+const keyIsValid = (key, userId, now = Date.now()) => {
+  const [expiry, mac, ...rest] = String(key).split('.');
+  const expiresAt = Number(expiry);
+  if (!mac || rest.length || !/^\d{1,16}$/.test(expiry) || expiresAt < now) return false;
+  // A key can't be valid for longer than one lifetime, whatever its expiry claims.
+  if (expiresAt > now + KEY_LIFETIME_MS) return false;
+  const given = Buffer.from(mac);
+  const expected = Buffer.from(sign(userId, expiresAt));
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+};
+
+exports.keyFor = keyFor;
+exports.keyIsValid = keyIsValid;
 
 /**
  * GET /api/cc/changes
  * GET /api/cc/changes?user=<id>&key=<key from an earlier answer>
  * Answers { user, key, at }, where `at` moves whenever a message, notification or order of
- * this student changes.
+ * this student changes. The key in the answer is good for about a minute.
  */
 exports.changes = async (req, res) => {
   let userId = String(req.query.user || '');
   const key = String(req.query.key || '');
-  const known = Boolean(SECRET && userId && key && sameKey(key, keyFor(userId)));
+  const known = Boolean(SECRET && userId && key && keyIsValid(key, userId));
   if (!known) {
     ({ userId } = await requireUser(req, res));
   }

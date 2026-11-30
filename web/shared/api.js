@@ -278,7 +278,8 @@ const api = (() => {
   /* ---------- Changes that arrive on their own ---------- */
 
   const CHANGES_EVERY_MS = 20000;
-  let changes = { user: "", key: "", at: null, known: false };
+  const NO_CHANGES = { user: "", key: "", at: null, known: false };
+  let changes = NO_CHANGES;
   let changesTimer = null;
 
   /** Asks whether a message, notification or order changed since the last time, and tells the listeners if so. */
@@ -291,9 +292,17 @@ const api = (() => {
       changes = { ...next, known: true };
       if (changed) emit({ type: "changed" });
     } catch (error) {
-      /* Signed out: there is nothing to watch until the page loads again. Anything else is tried again next round. */
-      if (error.status === 401) window.clearInterval(changesTimer);
+      /* Signed out: stop watching, and forget the student, until someone signs in. Anything else is tried again next round. */
+      if (error.status === 401) stopWatchingChanges();
     }
+  }
+
+  /** Stops polling and forgets whose changes were being followed, so the next student starts clean. */
+  function stopWatchingChanges() {
+    window.clearInterval(changesTimer);
+    changesTimer = null;
+    document.removeEventListener("visibilitychange", checkForChanges);
+    changes = NO_CHANGES;
   }
 
   function watchForChanges() {
@@ -301,6 +310,12 @@ const api = (() => {
     changesTimer = window.setInterval(checkForChanges, CHANGES_EVERY_MS);
     document.addEventListener("visibilitychange", checkForChanges);
     checkForChanges();
+  }
+
+  /** A different student is now signed in on this page: start over with their session, and watch again if anyone is listening. */
+  function restartWatchingChanges() {
+    stopWatchingChanges();
+    if (listeners.size) watchForChanges();
   }
 
   /**
@@ -353,17 +368,21 @@ const api = (() => {
       } catch {
         // Already signed out is fine.
       }
+      stopWatchingChanges();
     },
     signup: async (fields) => {
       const { session } = await ccFetch("/signup", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     login: async (fields) => {
       const { session } = await ccFetch("/login", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     signupWithGoogle: async (fields) => {
       const { session } = await ccFetch("/signup-with-google", { method: "POST", body: fields });
+      restartWatchingChanges();
       return session;
     },
     requestPasswordReset: (email) => ccFetch("/password-reset/request", { method: "POST", body: { email } }),

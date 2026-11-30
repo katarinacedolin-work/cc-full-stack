@@ -554,6 +554,7 @@ exports.readyForPickup = async (req, res) => {
   // written once we know the order state is consistent with it, so a timeout or other real
   // Sharetribe failure never leaves the DB saying "ready" while the transaction is still purchased.
   let order;
+  let markedDelivered = true;
   try {
     const response = await sdk.transactions.transition(
       { id: tx.id, transition: 'transition/mark-delivered', params: {} },
@@ -577,17 +578,23 @@ exports.readyForPickup = async (req, res) => {
     // transition), so the seller notice alone is the intended outcome.
     await setReadyFlag(tx.id.uuid, true);
     order = toCampusOrder(tx, included, { readyForPickup: true });
+    markedDelivered = false;
   }
 
   await notifyReady(tx, included);
 
-  try {
-    await sdk.messages.send({
-      transactionId: tx.id,
-      content: 'Your order is ready for pickup.',
-    });
-  } catch (e) {
-    // Non-fatal.
+  // When mark-delivered succeeded, Sharetribe's own message and email already tell the buyer (the
+  // worker copies that message into the inbox). The canned chat is only for orders that cannot be
+  // marked delivered, so the buyer still hears about it.
+  if (!markedDelivered) {
+    try {
+      await sdk.messages.send({
+        transactionId: tx.id,
+        content: 'Your order is ready for pickup.',
+      });
+    } catch (e) {
+      // Non-fatal.
+    }
   }
   res.json({ order });
 };
