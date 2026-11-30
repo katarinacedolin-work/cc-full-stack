@@ -21,7 +21,40 @@ const createUserWithIdp = require('./api/auth/createUserWithIdp');
 
 const { authenticateGoogle, authenticateGoogleCallback } = require('./api/auth/google');
 
+const { requireApprovedUser } = require('./cc/api/requireUser');
+
 const router = express.Router();
+
+/**
+ * Express middleware that lets only campus-verified students through.
+ *
+ * A password signup is signed in before the @sdsu.edu mailbox is verified, so a session cookie
+ * alone must not reach the privileged transaction endpoints, which act with the marketplace's
+ * trusted SDK. This mirrors the check the /api/cc routes make.
+ *
+ * @param {Object} req
+ * @param {Object} res
+ * @param {Function} next
+ * @returns {Promise<void>}
+ */
+const requireCampusVerified = async (req, res, next) => {
+  try {
+    await requireApprovedUser(req, res);
+    next();
+  } catch (e) {
+    const known = Number.isInteger(e.status) && e.status >= 400 && Boolean(e.code);
+    if (!known || e.status >= 500) {
+      console.error(e);
+    }
+    const status = known ? e.status : 500;
+    res.status(status).json({
+      error: {
+        code: known ? e.code : 'server-error',
+        message: known ? e.message : 'Something went wrong on our side. Please try again.',
+      },
+    });
+  }
+};
 
 // ================ API router middleware: ================ //
 
@@ -52,8 +85,9 @@ router.use((req, res, next) => {
 router.get('/initiate-login-as', initiateLoginAs);
 router.get('/login-as', loginAs);
 router.post('/transaction-line-items', transactionLineItems);
-router.post('/initiate-privileged', initiatePrivileged);
-router.post('/transition-privileged', transitionPrivileged);
+// Privileged transitions run with the trusted SDK, so they need a campus-verified student.
+router.post('/initiate-privileged', requireCampusVerified, initiatePrivileged);
+router.post('/transition-privileged', requireCampusVerified, transitionPrivileged);
 router.post('/delete-account', deleteAccount);
 
 // Create user with identity provider (e.g. Facebook or Google)
