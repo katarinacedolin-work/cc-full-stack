@@ -18,9 +18,11 @@ const COMPLETE = 'transition/operator-complete';
  *
  * @param {Object} tx Sharetribe transaction
  * @param {Array<Object>} included the transaction's listing and customer
+ * @param {Object} [options]
+ * @param {boolean} [options.voided] write the ticket already cancelled (see store.issue)
  * @returns {Promise<Object|null>} the ticket row, or null when the transaction can't have one
  */
-exports.issueFor = async (tx, included = []) => {
+exports.issueFor = async (tx, included = [], { voided = false } = {}) => {
   const find = ref =>
     ref
       ? included.find(entity => entity.type === ref.type && entity.id.uuid === ref.id.uuid)
@@ -40,6 +42,7 @@ exports.issueFor = async (tx, included = []) => {
     buyerName: profile.displayName || '',
     listingTitle: listing?.attributes?.title || '',
     eventStartsAt: listing?.attributes?.publicData?.eventStartsAt || null,
+    voided,
   });
 };
 

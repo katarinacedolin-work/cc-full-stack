@@ -33,6 +33,16 @@ const onTransition = async tx => {
     return;
   }
   if (last === 'transition/cancel') {
+    // A confirm-payment event handled late can insert a working ticket after this cancel, unless
+    // the row exists already. So when there is no row, write it now as void. Either order of the
+    // two events then leaves the ticket void.
+    if (!(await store.findByTransaction(transactionId))) {
+      const response = await getIntegrationSdk().transactions.show({
+        id: tx.id,
+        include: ['listing', 'customer', 'provider'],
+      });
+      await issueFor(response.data.data, response.data.included || [], { voided: true });
+    }
     await store.voidAlways(transactionId);
     return;
   }

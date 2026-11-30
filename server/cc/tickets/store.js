@@ -37,14 +37,17 @@ exports.issue = async ({
   buyerName = '',
   listingTitle = '',
   eventStartsAt = null,
+  voided = false,
 }) => {
+  const status = voided ? 'void' : 'issued';
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       const { rows } = await db.query(
         `insert into tickets
            (transaction_id, listing_id, seller_id, buyer_id, buyer_name, listing_title, code,
-            event_starts_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)
+            event_starts_at, status, voided_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::text,
+                 case when $9::text = 'void' then now() end)
          on conflict (transaction_id) do nothing
          returning *`,
         [
@@ -56,6 +59,7 @@ exports.issue = async ({
           listingTitle,
           makeCode(),
           eventStartsAt,
+          status,
         ]
       );
       return rows[0] || (await findByTransaction(transactionId));

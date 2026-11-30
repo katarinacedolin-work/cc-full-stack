@@ -71,6 +71,27 @@ describe('ticketEvents', () => {
     expect(store.voidAlways).toHaveBeenCalledWith('tx-1');
   });
 
+  it('writes the ticket as void when a refund arrives before the ticket was written', async () => {
+    const order = { id: { uuid: 'tx-1' }, relationships: {} };
+    sdk.transactions.show.mockResolvedValue({
+      data: { data: order, included: [] },
+    });
+    const callOrder = [];
+    issueFor.mockImplementationOnce(async () => callOrder.push('issueFor'));
+    store.voidAlways.mockImplementationOnce(async () => callOrder.push('voidAlways'));
+    await ticketEvents(transitioned('transition/cancel'));
+    expect(issueFor).toHaveBeenCalledWith(order, [], { voided: true });
+    expect(callOrder).toEqual(['issueFor', 'voidAlways']);
+  });
+
+  it('does not ask Sharetribe on a refund when the ticket already exists', async () => {
+    store.findByTransaction.mockResolvedValue({ code: 'K7M3QX9RTB' });
+    await ticketEvents(transitioned('transition/cancel'));
+    expect(sdk.transactions.show).not.toHaveBeenCalled();
+    expect(issueFor).not.toHaveBeenCalled();
+    expect(store.voidAlways).toHaveBeenCalledWith('tx-1');
+  });
+
   it('records an order that Sharetribe completed', async () => {
     await ticketEvents(transitioned('transition/auto-complete'));
     await ticketEvents(transitioned('transition/operator-complete'));

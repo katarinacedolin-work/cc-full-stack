@@ -18,6 +18,10 @@ const { displayNameOf } = require('../people');
 
 const { UUID } = types;
 
+const OWN_LISTINGS_PAGE_SIZE = 100;
+// A safety stop so a runaway account can't loop forever.
+const MAX_OWN_LISTING_PAGES = 20;
+
 // A notification is extra. Scanning and adding helpers work without it.
 const notifyQuietly = async (notification, alsoReload = []) => {
   try {
@@ -137,11 +141,28 @@ exports.door = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   const userId = user.id.uuid;
 
-  const own = await sdk.ownListings.query({ states: ['published', 'closed'], perPage: 100 });
-  const hosted = own.data.data.filter(listing => {
-    const publicData = listing.attributes.publicData || {};
-    return publicData.kind === 'ticket' && !publicData.removed;
-  });
+  // A host can have more than one page of listings of every kind. Read them all so a seller with
+  // many products or services doesn't lose events from the door page.
+  const hosted = [];
+  for (let page = 1; page <= MAX_OWN_LISTING_PAGES; page += 1) {
+    const response = await sdk.ownListings.query({
+      states: ['published', 'closed'],
+      page,
+      perPage: OWN_LISTINGS_PAGE_SIZE,
+    });
+    const batch = response.data.data || [];
+    batch.forEach(listing => {
+      const publicData = listing.attributes.publicData || {};
+      if (publicData.kind === 'ticket' && !publicData.removed) {
+        hosted.push(listing);
+      }
+    });
+    const totalPages = response.data.meta && response.data.meta.totalPages;
+    const lastPage = totalPages ? page >= totalPages : batch.length < OWN_LISTINGS_PAGE_SIZE;
+    if (lastPage) {
+      break;
+    }
+  }
 
   const [helperRows, helpedIds] = await Promise.all([
     store.helpersOfHost(userId),

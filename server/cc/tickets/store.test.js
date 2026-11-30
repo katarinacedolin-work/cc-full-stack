@@ -42,6 +42,15 @@ maybe('ticket store', () => {
     expect(second.code).toBe(first.code);
   });
 
+  it('a ticket written as void stays void when issuance is asked for again', async () => {
+    const voided = await store.issue({ ...order('void-first'), voided: true });
+    const later = await store.issue(order('void-first'));
+    expect(voided.status).toBe('void');
+    expect(voided.voided_at).not.toBeNull();
+    expect(later.status).toBe('void');
+    expect(later.code).toBe(voided.code);
+  });
+
   it('lets the host scan a ticket once', async () => {
     const ticket = await store.issue(order('scan-once'));
     const first = await store.scan({ code: ticket.code, scannerId: id('host') });

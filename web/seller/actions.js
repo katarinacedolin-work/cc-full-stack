@@ -334,7 +334,15 @@ Object.assign(ACTIONS, {
   },
 
   "seller-order-ready": async (target) => {
-    await api.updateOrderStatus(target.dataset.id, "ready");
+    try {
+      await api.updateOrderStatus(target.dataset.id, "ready");
+    } catch (error) {
+      console.error(error);
+      showToast("Something went wrong. Please try again later.", "error");
+      // Reload the orders so a stale "Mark ready" button goes away if the order has moved on.
+      await refresh("sellerOrders");
+      return;
+    }
     await refresh("sellerOrders", "notifications", "listings");
     showToast("Marked ready. The buyer knows where to meet you.");
   },

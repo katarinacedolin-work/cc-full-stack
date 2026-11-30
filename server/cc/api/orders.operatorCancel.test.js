@@ -22,6 +22,7 @@ const { getSdk } = require('../../api-util/sdk');
 const { getIntegrationSdk } = require('../integrationSdk');
 const db = require('../db');
 const ticketStore = require('../tickets/store');
+const { issueFor } = require('../tickets/complete');
 const orders = require('./orders');
 
 const { UUID, Money } = types;
@@ -91,6 +92,19 @@ describe('operator cancel of a ticket order', () => {
     await orders.operatorAction(req, mockRes());
     expect(ticketStore.voidUnused).toHaveBeenCalledWith('tx-1');
     expect(ticketStore.restore).not.toHaveBeenCalled();
+  });
+
+  it('writes and voids the ticket first when the order has none yet, so it cannot be issued after the refund', async () => {
+    ticketStore.voidUnused.mockResolvedValueOnce('none').mockResolvedValueOnce('voided');
+    issueFor.mockResolvedValue({ status: 'issued' });
+    integrationSdk.transactions.transition.mockResolvedValue({});
+    const req = { params: { id: 'tx-1', action: 'cancel' }, body: {} };
+    await orders.operatorAction(req, mockRes());
+    expect(issueFor).toHaveBeenCalled();
+    expect(ticketStore.voidUnused).toHaveBeenCalledTimes(2);
+    expect(issueFor.mock.invocationCallOrder[0]).toBeLessThan(
+      integrationSdk.transactions.transition.mock.invocationCallOrder[0]
+    );
   });
 
   it('refuses to complete a ticket and tells the seller it is completed by scanning', async () => {

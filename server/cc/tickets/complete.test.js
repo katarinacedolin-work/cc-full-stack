@@ -58,6 +58,7 @@ describe('issueFor', () => {
       buyerName: 'Jordan P',
       listingTitle: 'Open studio night',
       eventStartsAt: '2026-12-05T03:00:00.000Z',
+      voided: false,
     });
   });
 

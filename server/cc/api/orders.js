@@ -547,7 +547,8 @@ exports.action = async (req, res) => {
 
 /**
  * POST /api/cc/orders/:id/ready-for-pickup
- * Seller notice only — does not change the Sharetribe state until mark-delivered.
+ * Runs mark-delivered. Only an order that is already delivered may be re-marked (idempotent retry);
+ * any other order the process can't deliver is rejected with 409 `not-ready-state`.
  */
 exports.readyForPickup = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
@@ -558,7 +559,6 @@ exports.readyForPickup = async (req, res) => {
   // written once we know the order state is consistent with it, so a timeout or other real
   // Sharetribe failure never leaves the DB saying "ready" while the transaction is still purchased.
   let order;
-  let markedDelivered = true;
   try {
     const response = await sdk.transactions.transition(
       { id: tx.id, transition: 'transition/mark-delivered', params: {} },
@@ -578,28 +578,30 @@ exports.readyForPickup = async (req, res) => {
         sharetribeMessage(e, 'Could not mark that order ready. Please try again.')
       );
     }
-    // The transition isn't available (e.g. already delivered, or the process has no such
-    // transition), so the seller notice alone is the intended outcome.
+    // The transition isn't available. That is only fine when the order was already marked
+    // delivered (a retry); in every other state (cancelled, unpaid, booking, ticket, ...) the order
+    // can't be ready for pickup, so reject instead of writing the flag and notifying the buyer.
+    const processName = (tx.attributes?.processName || '').split('/')[0];
+    const last = tx.attributes?.lastTransition || '';
+    const alreadyDelivered =
+      processName === PURCHASE_PROCESS && /transition\/mark-delivered$/.test(last);
+    if (!alreadyDelivered) {
+      throw httpError(
+        409,
+        'not-ready-state',
+        'This order cannot be marked ready for pickup in its current state.'
+      );
+    }
     await setReadyFlag(tx.id.uuid, true);
     order = toCampusOrder(tx, included, { readyForPickup: true });
-    markedDelivered = false;
   }
 
+  // Deduped by key, so a retry on an already delivered order doesn't notify twice.
   await notifyReady(tx, included);
 
   // When mark-delivered succeeded, Sharetribe's own message and email already tell the buyer (the
-  // worker copies that message into the inbox). The canned chat is only for orders that cannot be
-  // marked delivered, so the buyer still hears about it.
-  if (!markedDelivered) {
-    try {
-      await sdk.messages.send({
-        transactionId: tx.id,
-        content: 'Your order is ready for pickup.',
-      });
-    } catch (e) {
-      // Non-fatal.
-    }
-  }
+  // worker copies that message into the inbox). On a retry for an already delivered order the
+  // buyer was told the first time, so no chat message is sent either way.
   res.json({ order });
 };
 
@@ -715,6 +717,12 @@ exports.operatorAction = async (req, res) => {
   let voided = null;
   if (isTicket) {
     voided = await ticketStore.voidUnused(tx.id.uuid);
+    if (voided === 'none') {
+      // Issuance failed or the worker has not written the row yet. Write it now and void it, so
+      // a later issueFor finds the void row (its insert does nothing on conflict) and a refunded
+      // order can never get a working code.
+      if (await issueFor(tx, included)) voided = await ticketStore.voidUnused(tx.id.uuid);
+    }
     if (voided === 'used') {
       throw httpError(
         409,
