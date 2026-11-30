@@ -5,6 +5,7 @@
 const { types } = require('sharetribe-flex-sdk');
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
+const { assertCampusVerified } = require('../auth/campusAccess');
 const { ownedStoreId, storeIdsOf } = require('./stores');
 const {
   toCampusListing,
@@ -81,15 +82,18 @@ const currentStockOf = (listing, included) => {
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
+  let user;
   try {
     const response = await sdk.currentUser.show();
-    return { sdk, user: response.data.data };
+    user = response.data.data;
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       throw httpError(401, 'sign-in-required', 'Sign in to continue.');
     }
     throw e;
   }
+  assertCampusVerified(user);
+  return { sdk, user };
 };
 
 const sharetribeMessage = (error, fallback) => {

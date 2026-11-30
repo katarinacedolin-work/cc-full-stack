@@ -47,7 +47,14 @@ describe('orders that are waiting for payment', () => {
   let sdk;
 
   const signInAs = userId => {
-    sdk.currentUser.show.mockResolvedValue({ data: { data: { id: { uuid: userId } } } });
+    sdk.currentUser.show.mockResolvedValue({
+      data: {
+        data: {
+          id: { uuid: userId },
+          attributes: { state: 'active', email: 'buyer@sdsu.edu', emailVerified: true },
+        },
+      },
+    });
   };
 
   beforeEach(() => {

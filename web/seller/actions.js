@@ -337,11 +337,10 @@ Object.assign(ACTIONS, {
     try {
       await api.updateOrderStatus(target.dataset.id, "ready");
     } catch (error) {
-      console.error(error);
-      showToast("Something went wrong. Please try again later.", "error");
-      // Reload the orders so a stale "Mark ready" button goes away if the order has moved on.
-      await refresh("sellerOrders");
-      return;
+      // Reload the orders so a stale "Mark ready" button goes away if the order has moved on,
+      // then rethrow so run() shows the API's message (e.g. the 409 not-ready-state copy).
+      await refresh("sellerOrders").catch(() => {});
+      throw error;
     }
     await refresh("sellerOrders", "notifications", "listings");
     showToast("Marked ready. The buyer knows where to meet you.");

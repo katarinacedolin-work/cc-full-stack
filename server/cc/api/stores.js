@@ -4,19 +4,23 @@
 
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
+const { assertCampusVerified } = require('../auth/campusAccess');
 const { accentOf, emojiOf } = require('../listings/mapListing');
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
+  let user;
   try {
     const response = await sdk.currentUser.show();
-    return { sdk, user: response.data.data };
+    user = response.data.data;
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       throw httpError(401, 'sign-in-required', 'Sign in to continue.');
     }
     throw e;
   }
+  assertCampusVerified(user);
+  return { sdk, user };
 };
 
 const storesOf = user => {
@@ -75,7 +79,7 @@ exports.list = async (req, res) => {
     const { user } = await requireUser(req, res);
     res.json({ stores: storesOf(user).map(store => toStore(store, user)) });
   } catch (e) {
-    if (e.status === 401) {
+    if (e.status === 401 || e.code === 'not-verified') {
       res.json({ stores: [] });
       return;
     }

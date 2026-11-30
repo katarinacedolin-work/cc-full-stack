@@ -29,7 +29,12 @@ describe('listings.setAwayMode', () => {
     data: {
       data: {
         id: { uuid: 'user-1' },
-        attributes: { profile: { privateData: { campus: 'SDSU', awayMode: false } } },
+        attributes: {
+          state: 'active',
+          email: 'maya@sdsu.edu',
+          emailVerified: true,
+          profile: { privateData: { campus: 'SDSU', awayMode: false } },
+        },
       },
     },
   });

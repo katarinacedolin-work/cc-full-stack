@@ -13,6 +13,7 @@ const { transactionLineItems } = require('../../api-util/lineItems');
 const { constructValidLineItems } = require('../../api-util/lineItemHelpers');
 const { getIntegrationSdk } = require('../integrationSdk');
 const { httpError } = require('../auth/httpError');
+const { assertCampusVerified } = require('../auth/campusAccess');
 const log = require('../../log');
 const db = require('../db');
 const { parseSlot, durationMinutes } = require('../time');
@@ -41,15 +42,18 @@ const TX_INCLUDE = {
 const requireUser = async (req, res) => {
   const tokenStore = createCookieTokenStore(req, res);
   const sdk = getSdk(req, res, tokenStore);
+  let user;
   try {
     const response = await sdk.currentUser.show();
-    return { sdk, tokenStore, user: response.data.data };
+    user = response.data.data;
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       throw httpError(401, 'sign-in-required', 'Sign in to continue.');
     }
     throw e;
   }
+  assertCampusVerified(user);
+  return { sdk, tokenStore, user };
 };
 
 const sharetribeMessage = (error, fallback) => {
@@ -584,7 +588,7 @@ exports.readyForPickup = async (req, res) => {
     const processName = (tx.attributes?.processName || '').split('/')[0];
     const last = tx.attributes?.lastTransition || '';
     const alreadyDelivered =
-      processName === PURCHASE_PROCESS && /transition\/mark-delivered$/.test(last);
+      processName === PURCHASE_PROCESS && /transition\/(operator-)?mark-delivered$/.test(last);
     if (!alreadyDelivered) {
       throw httpError(
         409,

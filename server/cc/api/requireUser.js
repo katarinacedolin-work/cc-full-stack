@@ -1,5 +1,6 @@
 const { createCookieTokenStore, getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
+const { assertCampusVerified } = require('../auth/campusAccess');
 
 /**
  * The signed-in student, or a 401.
@@ -25,13 +26,11 @@ exports.requireUser = async (req, res) => {
 };
 
 /**
- * The signed-in student, who must also be past SDSU email verification. Posting and messaging
- * need this; Sharetribe checks it itself for listings and orders.
+ * The signed-in student, who must also have a verified @sdsu.edu email and an active account.
+ * Listings, orders, stores, tickets, images, posting and messaging all need this.
  */
 exports.requireApprovedUser = async (req, res) => {
   const found = await exports.requireUser(req, res);
-  if (found.user.attributes.state !== 'active') {
-    throw httpError(403, 'not-verified', 'Finish verifying your SDSU email first.');
-  }
+  assertCampusVerified(found.user);
   return found;
 };

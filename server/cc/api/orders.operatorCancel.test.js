@@ -68,7 +68,14 @@ describe('operator cancel of a ticket order', () => {
     jest.clearAllMocks();
     sdk = {
       currentUser: {
-        show: jest.fn().mockResolvedValue({ data: { data: { id: { uuid: 'seller-1' } } } }),
+        show: jest.fn().mockResolvedValue({
+          data: {
+            data: {
+              id: { uuid: 'seller-1' },
+              attributes: { state: 'active', email: 'seller@sdsu.edu', emailVerified: true },
+            },
+          },
+        }),
       },
       transactions: {
         show: jest.fn().mockResolvedValue({

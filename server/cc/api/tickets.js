@@ -6,6 +6,7 @@ const { types } = require('sharetribe-flex-sdk');
 const { getSdk } = require('../../api-util/sdk');
 const { getIntegrationSdk } = require('../integrationSdk');
 const { httpError } = require('../auth/httpError');
+const { assertCampusVerified } = require('../auth/campusAccess');
 const { isSdsuEmail } = require('../auth/sdsu');
 const { createRateLimiter } = require('../auth/rateLimit');
 const log = require('../../log');
@@ -37,15 +38,18 @@ const scanLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120 });
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
+  let user;
   try {
     const response = await sdk.currentUser.show();
-    return { sdk, user: response.data.data };
+    user = response.data.data;
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       throw httpError(401, 'sign-in-required', 'Sign in to continue.');
     }
     throw e;
   }
+  assertCampusVerified(user);
+  return { sdk, user };
 };
 
 const whenLabel = value => {

@@ -14,6 +14,9 @@ const mockRes = () => ({
 const user = {
   id: { uuid: 'user-1' },
   attributes: {
+    state: 'active',
+    email: 'maya@sdsu.edu',
+    emailVerified: true,
     profile: {
       displayName: 'Maya Chen',
       publicData: { stores: [{ id: 'my-store', name: 'Mine' }] },

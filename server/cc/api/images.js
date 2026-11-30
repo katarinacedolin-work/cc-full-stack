@@ -4,8 +4,8 @@
  * Body: raw image bytes. Query: filename (optional). Content-Type: image/jpeg|png|webp|…
  */
 
-const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
+const { requireApprovedUser } = require('./requireUser');
 
 /**
  * POST /api/cc/images
@@ -18,7 +18,7 @@ exports.upload = async (req, res) => {
     throw httpError(400, 'image-too-large', 'Photos must be 10 MB or smaller.');
   }
 
-  const sdk = getSdk(req, res);
+  const { sdk } = await requireApprovedUser(req, res);
   const filename = String(req.query.filename || 'photo.jpg').replace(/[^\w.\-]+/g, '_');
 
   try {

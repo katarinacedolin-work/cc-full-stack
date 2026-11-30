@@ -33,7 +33,14 @@ const sdkFor = state => {
   const show = jest.fn().mockResolvedValue({ data: { data: listing, included: [] } });
   const sdk = {
     currentUser: {
-      show: jest.fn().mockResolvedValue({ data: { data: { id: new UUID('user-1') } } }),
+      show: jest.fn().mockResolvedValue({
+        data: {
+          data: {
+            id: new UUID('user-1'),
+            attributes: { state: 'active', email: 'maya@sdsu.edu', emailVerified: true },
+          },
+        },
+      }),
     },
     ownListings: {
       show,
