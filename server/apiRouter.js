@@ -21,6 +21,7 @@ const createUserWithIdp = require('./api/auth/createUserWithIdp');
 
 const { authenticateGoogle, authenticateGoogleCallback } = require('./api/auth/google');
 
+const { createCookieTokenStore } = require('./api-util/sdk');
 const { requireApprovedUser } = require('./cc/api/requireUser');
 
 const router = express.Router();
@@ -39,7 +40,11 @@ const router = express.Router();
  */
 const requireCampusVerified = async (req, res, next) => {
   try {
-    await requireApprovedUser(req, res);
+    // Share one cookie token store with the handler: a refresh here rotates the single-use
+    // refresh token, and the handler's own store (built from req.cookies) would not see it.
+    const tokenStore = createCookieTokenStore(req, res);
+    await requireApprovedUser(req, res, tokenStore);
+    req.cookieTokenStore = tokenStore;
     next();
   } catch (e) {
     const known = Number.isInteger(e.status) && e.status >= 400 && Boolean(e.code);
@@ -47,11 +52,20 @@ const requireCampusVerified = async (req, res, next) => {
       console.error(e);
     }
     const status = known ? e.status : 500;
+    const code = known ? e.code : 'server-error';
+    const message = known ? e.message : 'Something went wrong on our side. Please try again.';
+
+    // Match the shape that `handleError` (api-util/sdk.js) uses for the other endpoints in this
+    // router. `src/util/api.js` copies this JSON onto the thrown error, and checkout reads
+    // `status`, `statusText` and `data` from it, so those must be present at the top level.
+    // The nested `error` object is kept for clients that read the /api/cc style body.
     res.status(status).json({
-      error: {
-        code: known ? e.code : 'server-error',
-        message: known ? e.message : 'Something went wrong on our side. Please try again.',
-      },
+      name: 'LocalAPIError',
+      message,
+      status,
+      statusText: message,
+      data: { code, message },
+      error: { code, message },
     });
   }
 };

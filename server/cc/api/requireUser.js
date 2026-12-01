@@ -7,11 +7,13 @@ const { assertCampusVerified } = require('../auth/campusAccess');
  *
  * @param {Object} req
  * @param {Object} res
+ * @param {Object} [existingTokenStore] cookie token store to reuse. Pass it when later code in
+ * the same request must see a token refreshed here (refresh tokens are single-use).
  * @returns {Promise<{ sdk: Object, tokenStore: Object, user: Object, userId: string }>} the
  * Marketplace SDK acting as that student, and their currentUser resource
  */
-exports.requireUser = async (req, res) => {
-  const tokenStore = createCookieTokenStore(req, res);
+exports.requireUser = async (req, res, existingTokenStore) => {
+  const tokenStore = existingTokenStore || createCookieTokenStore(req, res);
   const sdk = getSdk(req, res, tokenStore);
   try {
     const response = await sdk.currentUser.show();
@@ -29,8 +31,8 @@ exports.requireUser = async (req, res) => {
  * The signed-in student, who must also have a verified @sdsu.edu email and an active account.
  * Listings, orders, stores, tickets, images, posting and messaging all need this.
  */
-exports.requireApprovedUser = async (req, res) => {
-  const found = await exports.requireUser(req, res);
+exports.requireApprovedUser = async (req, res, existingTokenStore) => {
+  const found = await exports.requireUser(req, res, existingTokenStore);
   assertCampusVerified(found.user);
   return found;
 };
