@@ -11,6 +11,7 @@ const asyncHandler = require('./asyncHandler');
 const auth = require('./auth');
 const listings = require('./listings');
 const images = require('./images');
+const sellers = require('./sellers');
 const stores = require('./stores');
 const orders = require('./orders');
 const config = require('./config');
@@ -39,6 +40,11 @@ router.post('/resend-verification', asyncHandler(auth.resendVerification));
 router.post('/signup-with-google', asyncHandler(auth.signupWithGoogle));
 router.patch('/account', asyncHandler(auth.updateAccount));
 
+if (auth.devLoginEnabled()) {
+  router.get('/dev-login', asyncHandler(auth.devLoginStatus));
+  router.post('/dev-login', asyncHandler(auth.devLogin));
+}
+
 // ================ Listings and stores ================ //
 
 router.get('/listings', asyncHandler(listings.list));
@@ -58,6 +64,10 @@ router.post(
   express.raw({ type: ['image/*', 'application/octet-stream'], limit: images.MAX_IMAGE_BYTES }),
   asyncHandler(images.upload)
 );
+
+router.get('/sellers', asyncHandler(sellers.list));
+router.get('/seller-profile', asyncHandler(sellers.show));
+router.patch('/seller-profile', asyncHandler(sellers.update));
 
 router.get('/stores', asyncHandler(stores.list));
 router.get('/stores/:id', asyncHandler(stores.show));

@@ -31,6 +31,17 @@ const building = {
   facts: [['Where', 'South Campus Plaza']],
 };
 
+const campusJob = {
+  id: 'aztec-shops-barback',
+  title: 'Seasonal Part Time - Snapdragon Stadium Barback',
+  kicker: 'Aztec Shops · Snapdragon Stadium Premium',
+  meta: 'Seasonal part time · San Diego, CA',
+  price: '$18.81/hr',
+  summary: 'Stock inventory and support bar service at Snapdragon Stadium.',
+  website: 'https://cta.cadienttalent.com/index.jsp?POSTING_ID=107655468053',
+  facts: [['Employer', 'Aztec Shops'], ['Pay', '$18.81/hr']],
+};
+
 describe('checkEntry', () => {
   it('accepts an agent and fills in a color', () => {
     expect(checkEntry('agent', agent)).toEqual({
@@ -54,10 +65,43 @@ describe('checkEntry', () => {
     });
   });
 
+  it('takes an optional picture link for a school service, and refuses a bad one', () => {
+    expect(checkEntry('school-service', service).details.image).toBe('');
+    expect(
+      checkEntry('school-service', { ...service, image: 'https://mslc.sdsu.edu/mslc.jpg' }).details
+        .image
+    ).toBe('https://mslc.sdsu.edu/mslc.jpg');
+    expect(() => checkEntry('school-service', { ...service, image: 'javascript:alert(1)' })).toThrow(
+      'image has to start with https:// or http://'
+    );
+  });
+
   it('accepts an apartment building with its facts', () => {
     expect(checkEntry('apartment', building).details.facts).toEqual([
       ['Where', 'South Campus Plaza'],
     ]);
+  });
+
+  it('accepts a campus job and gives its apply link a label', () => {
+    expect(checkEntry('campus-job', campusJob).details).toMatchObject({
+      websiteLabel: 'Apply on employer site',
+      logo: '',
+      emoji: '📌',
+      facts: [
+        ['Employer', 'Aztec Shops'],
+        ['Pay', '$18.81/hr'],
+      ],
+    });
+  });
+
+  it('takes an employer logo from photos/employers, and refuses anything else', () => {
+    expect(
+      checkEntry('campus-job', { ...campusJob, logo: 'photos/employers/aztec-shops.png' }).details
+        .logo
+    ).toBe('photos/employers/aztec-shops.png');
+    expect(() => checkEntry('campus-job', { ...campusJob, logo: 'https://example.com/logo.png' })).toThrow(
+      'logo has to be a file in photos/employers'
+    );
   });
 
   it('names the entry and the field that is missing', () => {
@@ -123,12 +167,24 @@ describe('toDirectory', () => {
       rowOf('agent', agent),
       rowOf('apartment', building),
       rowOf('school-service', service),
+      rowOf('campus-job', campusJob),
     ]);
     expect(directory.agents).toEqual([
       expect.objectContaining({ id: 'agent-example', initials: 'CR' }),
     ]);
     expect(directory.apartments).toEqual([expect.objectContaining({ id: 'apt-plaza' })]);
     expect(directory.schoolServices).toEqual([expect.objectContaining({ id: 'mslc' })]);
+    expect(directory.campusJobs).toEqual([
+      expect.objectContaining({ id: 'aztec-shops-barback', websiteLabel: 'Apply on employer site' }),
+    ]);
+  });
+
+  it('drops a picture link that is not a web link, however it got stored', () => {
+    const row = rowOf('school-service', { ...service, image: 'https://mslc.sdsu.edu/mslc.jpg' });
+    row.details.image = 'javascript:alert(1)';
+    expect(toDirectory([row]).schoolServices).toEqual([
+      expect.objectContaining({ id: 'mslc', image: '' }),
+    ]);
   });
 
   it('leaves out an entry whose link is not a web link, however it got stored', () => {

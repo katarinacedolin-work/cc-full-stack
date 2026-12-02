@@ -1,5 +1,6 @@
 /**
- * Loads the directory: school-provided services, apartment buildings and real estate agents.
+ * Loads the directory: school-provided services, apartment buildings, real estate agents, and
+ * campus employer jobs.
  *
  *   node server/cc/db/seedDirectory.js [file] [--replace]
  *

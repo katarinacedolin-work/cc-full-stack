@@ -1,26 +1,34 @@
 /**
- * Pictures for the prototype.
+ * Pictures bundled with the app.
  *
  * Profile photos and store pictures are keyed by id. Card covers are keyed by
  * the card title, matching the files in photos/cards. A card without a photo
  * keeps its color block. A person without their own photo shows their initials.
  *
- *   PROFILE_PHOTOS["maya-chen"] = "photos/profiles/maya-chen.jpg";
- *   STORE_PHOTOS["maya-makes-photo"] = "photos/stores/maya-makes-photo.jpg";
+ *   PROFILE_PHOTOS["<seller id>"] = "photos/profiles/<seller id>.jpg";
+ *   STORE_PHOTOS["<store id>"] = "photos/stores/<store id>.jpg";
  */
-const PROFILE_PHOTOS = {
-  "ari-patel": "photos/profiles/ari-patel.jpg",
-  "chris-nguyen": "photos/profiles/chris-nguyen.jpg",
-  "jordan-lee": "photos/profiles/jordan-lee.jpg",
-  "riley-kim": "photos/profiles/riley-kim.jpg",
-  "sam-okafor": "photos/profiles/sam-okafor.jpg",
-  "taylor-brooks": "photos/profiles/taylor-brooks.jpg",
-  "zoe-rivera": "photos/profiles/zoe-rivera.jpg"
-};
+const PROFILE_PHOTOS = {};
 const STORE_PHOTOS = {};
 
-/* The demo card photos were not imported, so every card shows its color block. */
-const CARD_PHOTO_FILES = [];
+/* Card covers in photos/cards/, keyed by title (filename without extension). */
+const CARD_PHOTO_FILES = [
+  'free professional headshots.png',
+  'sdsu safe ride.png',
+  'math & science learning center.png',
+  'writing center.png',
+  'supplemental instruction.png',
+  'career services.png',
+  'a.s. food pantry.png',
+  'basic needs center.png',
+  'counseling & psychological services.png',
+  'student health services.png',
+  'paseo place.jpg',
+  'stateside.jpg',
+  '6nineteen.jpg',
+  'iconic on alvarado.jpg',
+  'the rive.jpg',
+];
 
 function cardPhotoKey(title) {
   return String(title || "").toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ").trim();
@@ -52,10 +60,11 @@ function cardPhotoImg(title) {
 
 /**
  * A colored media block. The card photo for `title` replaces `fallback`.
+ * `image` is a picture link from the entry itself (school services), used instead of the card photo.
  * `before` and `after` always render (a badge or caption sitting on the block).
  */
-function framedMedia(tag, className, title, fallback = "", { before = "", after = "" } = {}) {
-  const photo = cardPhotoImg(title);
+function framedMedia(tag, className, title, fallback = "", { before = "", after = "", image = "" } = {}) {
+  const photo = image ? `<img class="card-photo" src="${escapeHtml(image)}" alt="" />` : cardPhotoImg(title);
   const classes = safeClass(`${className}${photo ? " has-photo" : ""}`);
   return `<${tag} class="${classes}">${before}${photo || fallback}${after}</${tag}>`;
 }

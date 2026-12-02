@@ -1,4 +1,4 @@
-/** Small pure helpers shared by the app and the mock backend. Nothing here reads or writes app state. */
+/** Small pure helpers shared across the app. Nothing here reads or writes app state. */
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 
@@ -99,12 +99,3 @@ function clockMinutes(label) {
 
 /** 960 → "4:00 PM". */
 const clockLabel = (minutes) => `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${minutes >= 720 ? "PM" : "AM"}`;
-
-/** How long a service runs, read from its unit ("45 min", "2 hours", "hour"). Defaults to an hour. */
-function durationMinutes(listing) {
-  const unit = String(listing?.unit || "").toLowerCase();
-  const hours = unit.match(/(\d+(?:\.\d+)?)\s*(hour|hr)/);
-  if (hours) return Math.round(Number(hours[1]) * 60);
-  const minutes = unit.match(/(\d+)\s*min/);
-  return minutes ? Number(minutes[1]) : 60;
-}

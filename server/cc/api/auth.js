@@ -189,6 +189,55 @@ exports.login = async (req, res) => {
   res.json({ session: toSession(user) });
 };
 
+const devLoginCredentials = () => ({
+  email: normalizeEmail(process.env.CC_DEV_LOGIN_EMAIL),
+  password: process.env.CC_DEV_LOGIN_PASSWORD || '',
+});
+
+/**
+ * Whether the one-click test sign-in is on. It signs in as a real Sharetribe account whose email and
+ * password are in .env (CC_DEV_LOGIN_EMAIL, CC_DEV_LOGIN_PASSWORD), and only when the server runs in
+ * development. The routes are not mounted otherwise.
+ *
+ * @returns {boolean}
+ */
+exports.devLoginEnabled = () => {
+  const { email, password } = devLoginCredentials();
+  return process.env.NODE_ENV === 'development' && Boolean(email && password);
+};
+
+/**
+ * GET /api/cc/dev-login
+ * Tells the sign-in screen to offer the test sign-in. A 404 (the route is not mounted) means it is off.
+ */
+exports.devLoginStatus = (req, res) => {
+  res.json({ available: exports.devLoginEnabled() });
+};
+
+/**
+ * POST /api/cc/dev-login
+ * Signs in as the test account from .env.
+ */
+exports.devLogin = async (req, res) => {
+  if (!exports.devLoginEnabled()) {
+    throw httpError(404, 'not-found', 'That address does not exist.');
+  }
+  const { email, password } = devLoginCredentials();
+  const sdk = getSdk(req, res);
+  try {
+    await sdk.login({ username: email, password });
+  } catch (e) {
+    throw httpError(
+      401,
+      'dev-login-failed',
+      'The test account in .env could not sign in. Check CC_DEV_LOGIN_EMAIL and CC_DEV_LOGIN_PASSWORD.'
+    );
+  }
+
+  const user = await loadCurrentUser(req, res);
+  res.json({ session: toSession(user) });
+};
+
 /**
  * POST /api/cc/logout
  */

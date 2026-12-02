@@ -11,9 +11,28 @@
 
 /* ---------- Drawing ---------- */
 
+/** True for a student who is signed in, has a verified @sdsu.edu email and an active account. */
+function isSignedIn() {
+  const session = data.session || {};
+  return Boolean(session.userId && session.emailVerified && session.approved);
+}
+
+/** Nothing outside the sign-in screens can be opened without an account. */
+function signedOutLocked() {
+  return !isSignedIn() && !AUTH_VIEW_NAMES.includes(state.view);
+}
+
+/** What someone who is not signed in can still do: sign in or up, finish setup, or sign out. */
+const SIGNED_OUT_ACTIONS = ["google-sign-in", "resend-verification", "sign-out", "confirm-sign-out", "close-modal", "switch-mode", "reload", "go-home"];
+
+function signedOutLockedView() {
+  const where = IS_SELLER ? "Seller Hub" : "Campus Connect";
+  return `<div class="empty-state access-locked-state"><div class="empty-shape">${icon("shield", 26)}</div><h1>You don't have access to this page.</h1><p class="muted">Sign in with your SDSU account to use ${where}.</p><div class="access-locked-actions"><button type="button" class="primary-button" data-view="sign-in">Sign in</button><button type="button" class="ghost-button" data-view="sign-up">Create an account</button></div></div>`;
+}
+
 /** Seller Hub is only for people on the seller list. Everyone else sees the locked screen. */
 function sellerHubLocked() {
-  return IS_SELLER && !AUTH_VIEW_NAMES.includes(state.view) && !getSeller(myId());
+  return IS_SELLER && isSignedIn() && !AUTH_VIEW_NAMES.includes(state.view) && !getSeller(myId());
 }
 
 function sellerLockedView() {
@@ -22,7 +41,10 @@ function sellerLockedView() {
 
 function render() {
   document.body.classList.toggle("seller-locked", sellerHubLocked());
-  const view = sellerHubLocked() ? sellerLockedView : (VIEWS[state.view] || VIEWS[HOME_VIEW]);
+  document.body.classList.toggle("signed-out", !isSignedIn());
+  let view = VIEWS[state.view] || VIEWS[HOME_VIEW];
+  if (signedOutLocked()) view = signedOutLockedView;
+  else if (sellerHubLocked()) view = sellerLockedView;
   const draft = chatDraft();
   document.querySelector("#app-main").innerHTML = view();
   restoreChatDraft(draft);
@@ -138,7 +160,7 @@ function openHelpModal() {
 
 function openReportModal() {
   renderModal(`<div class="eyebrow">Safety and trust</div><h2>Report a concern.</h2>
-    <p class="muted">Report content, a message or a handoff that does not feel right. Your report would be linked to the relevant context for review.</p>
+    <p class="muted">Report content, a message or a handoff that does not feel right. Your report goes to the Campus Connect team for review.</p>
     <form data-form="report">
       <div class="field"><label for="report-reason">Reason</label><select id="report-reason" name="reason"><option>Unsafe meetup or behavior</option><option>Off-platform payment request</option><option>Harassment or discrimination</option><option>Listing is misleading</option></select></div>
       <div class="field"><label for="report-message">What should the team know?</label><textarea id="report-message" name="message" required placeholder="Describe what happened."></textarea></div>
@@ -147,11 +169,11 @@ function openReportModal() {
 }
 
 function openVerifiedModal() {
-  renderModal(`<div class="success-mark">${icon("verified")}</div><div class="eyebrow">Trust detail</div><h2>Student verified</h2><p class="muted">This demo badge represents a successful student-status check. It does not mean a seller is university-approved, guaranteed or automatically safe.</p><div class="trust-note">In the real app, the verification method, evidence collected and support path would be explained in plain language.</div><div class="modal-actions"><button class="primary-button" data-action="close-modal">Got it</button></div>`);
+  renderModal(`<div class="success-mark">${icon("verified")}</div><div class="eyebrow">Trust detail</div><h2>Student verified</h2><p class="muted">This badge means the student confirmed an @sdsu.edu email. It does not mean a seller is university-approved, guaranteed or automatically safe.</p><div class="modal-actions"><button class="primary-button" data-action="close-modal">Got it</button></div>`);
 }
 
 function openSignOutModal() {
-  renderModal(`<div class="eyebrow">Your account</div><h2>Sign out?</h2><p class="muted">You will go back to the start, and this demo starts over.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Stay signed in</button><button class="danger-button" data-action="confirm-sign-out">${icon("logout")} Sign out</button></div>`);
+  renderModal(`<div class="eyebrow">Your account</div><h2>Sign out?</h2><p class="muted">You will go back to the sign-in screen.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Stay signed in</button><button class="danger-button" data-action="confirm-sign-out">${icon("logout")} Sign out</button></div>`);
 }
 
 /* ---------- Actions and forms every page has ---------- */
@@ -159,7 +181,6 @@ function openSignOutModal() {
 Object.assign(ACTIONS, {
   "go-home": () => navigate(HOME_VIEW),
   "switch-mode": () => {
-    api.keepDemoData();
     location.href = IS_SELLER ? "/" : "/sell";
   },
   reload: () => location.reload(),
@@ -170,6 +191,7 @@ Object.assign(ACTIONS, {
   "open-verified": () => openVerifiedModal(),
   "sign-out": () => openSignOutModal(),
   "confirm-sign-out": async () => {
+    sessionStorage.setItem("campus-connect-skip-dev-login", "1");
     await api.signOut();
     location.href = "/";
   },
@@ -204,7 +226,7 @@ Object.assign(FORMS, {
   report: async (fields) => {
     await api.submitReport(fields);
     closeModal();
-    showToast("Demo report submitted for review.");
+    showToast("Report sent. The team will review it.");
   }
 });
 
@@ -223,6 +245,7 @@ document.addEventListener("click", (event) => {
   if (state.notificationsOpen && !event.target.closest(".header-popover-anchor")) toggleNotifications(false);
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
+  if (!isSignedIn() && target.dataset.action && !SIGNED_OUT_ACTIONS.includes(target.dataset.action)) return;
   if (sellerHubLocked() && target.dataset.action !== "open-help" && target.dataset.action !== "close-modal" && target.dataset.action !== "switch-mode" && target.dataset.action !== "sign-out" && target.dataset.action !== "confirm-sign-out") return;
   if (target.dataset.view) return navigate(target.dataset.view);
   const handler = ACTIONS[target.dataset.action];
@@ -264,9 +287,20 @@ async function start() {
     const gated = await gateAuth();
     if (!gated) {
       await load(...(IS_SELLER ? SELLER_DATA : BUYER_DATA).filter((key) => key !== "session"));
+      /* The Seller Hub quotes the platform fee, which the server reads from the Console commission setting. */
+      if (IS_SELLER) state.config = await api.getConfig().catch(() => null);
     }
   } catch (error) {
     console.error(error);
+    if (error.status === 401) {
+      /* The page thought someone was signed in, but the server did not (an expired session).
+         Reloading would only land here again, so show the sign-in screen. */
+      data.session = { userId: "", email: "", emailVerified: false, approved: false };
+      state.authError = "Your session ended. Sign in again to continue.";
+      setView("sign-in");
+      document.dispatchEvent(new CustomEvent("app:ready"));
+      return;
+    }
     document.querySelector("#app-main").innerHTML = `<div class="empty-state"><div class="empty-shape">⌁</div><h3>Campus Connect could not load.</h3><p class="muted">${escapeHtml(error.message)}</p><button class="primary-button" data-action="reload">Try again</button></div>`;
     return;
   }

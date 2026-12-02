@@ -1,7 +1,5 @@
 /** Seller Hub actions: overrides buyer preview handlers and registers seller ACTIONS, FORMS and notification targets. */
 
-const SELLER_DAYS = ["Today", "Tomorrow", "Sat", "Sun", "Mon", "Tue", "Wed"];
-const SCHEDULE_DEFAULT = { start: 540, end: 1020 };
 const PREVIEW_TOAST = "Buyers use this in the live app. Preview is read-only here.";
 
 const SELLER_SETTING_LABELS = {
@@ -110,22 +108,6 @@ function refreshSellerPreview() {
   }
 }
 
-async function reloadHoursPreview() {
-  const booking = state.seller.hoursPreview;
-  if (!booking?.listingId) return;
-  state.seller.hoursPreview = await loadBooking(booking.listingId, booking);
-}
-
-async function saveSchedule(days) {
-  await api.updateSchedule(days);
-  await refresh("schedule", "listings");
-  await reloadHoursPreview();
-}
-
-function cloneScheduleDays() {
-  return structuredClone(data.schedule.days);
-}
-
 let ticketScanStream = null;
 let lastScan = { code: "", at: 0 };
 /* Bumped every time a watch loop starts or the camera stops, so an older loop can tell it was replaced. */
@@ -195,8 +177,6 @@ async function startTicketCamera() {
     if (note) note.textContent = "Camera permission was blocked. Enter the code under the QR instead.";
   }
 }
-
-const firstServiceListing = () => myListings().find((listing) => listing.kind === "service");
 
 /* ---------- Actions ---------- */
 
@@ -329,8 +309,7 @@ Object.assign(ACTIONS, {
   "seller-order-accept": async (target) => {
     const order = await api.updateOrderStatus(target.dataset.id, "confirmed");
     await refresh("sellerOrders", "notifications", "listings");
-    const calendar = order.kind === "service" && data.calendar.connected ? " Added to Google Calendar." : "";
-    showToast(`Accepted. ${firstName(order.buyer)} has been notified.${calendar}`);
+    showToast(`Accepted. ${firstName(order.buyer)} has been notified.`);
   },
 
   "seller-order-ready": async (target) => {
@@ -424,22 +403,6 @@ Object.assign(ACTIONS, {
   "seller-premium": () => {},
   "seller-toggle-premium": () => closeModal(),
 
-  "seller-add-phone": () => openPhoneModal(),
-
-  "seller-connect-google": async () => {
-    await api.connectCalendar();
-    await refresh("calendar", "listings");
-    await reloadHoursPreview();
-    showToast("Google Calendar connected. Times that overlap an event stay closed.");
-  },
-
-  "seller-disconnect-google": async () => {
-    await api.disconnectCalendar();
-    await refresh("calendar", "listings");
-    await reloadHoursPreview();
-    showToast("Google Calendar disconnected. Your weekly hours stay as they are.");
-  },
-
   "seller-edit-store": (target) => openStoreEditor(target.dataset.id || myStore()?.id),
   "seller-share-store": (target) => shareLink(`store/${target.dataset.id || myStore()?.id}`),
   "seller-post-announcement": () => openAnnouncementModal(),
@@ -455,86 +418,6 @@ Object.assign(ACTIONS, {
   },
   "seller-change-method": () => {
     throw new Error("Connect or update payouts through Stripe Connect.");
-  },
-
-  "seller-back-availability": () => {
-    state.seller.profileSection = "availability";
-    setView("seller-profile");
-  },
-
-  "seller-schedule-toggle": async (target) => {
-    const days = cloneScheduleDays();
-    const day = target.dataset.day;
-    days[day] = days[day]?.length ? [] : [{ ...SCHEDULE_DEFAULT }];
-    state.seller.scheduleCopy = null;
-    await saveSchedule(days);
-    render();
-  },
-
-  "seller-schedule-add": async (target) => {
-    const days = cloneScheduleDays();
-    const ranges = days[target.dataset.day];
-    if (!ranges?.length) return;
-    const last = ranges[ranges.length - 1];
-    const start = last ? last.end : SCHEDULE_DEFAULT.start;
-    const end = Math.min(start + 60, 21 * 60);
-    if (end <= start || (last && end > 21 * 60)) return showToast("No room for another block that day.", "error");
-    ranges.push({ start, end: last ? end : SCHEDULE_DEFAULT.end });
-    await saveSchedule(days);
-    render();
-  },
-
-  "seller-schedule-remove": async (target) => {
-    const days = cloneScheduleDays();
-    days[target.dataset.day]?.splice(Number(target.dataset.index), 1);
-    await saveSchedule(days);
-    render();
-  },
-
-  "seller-schedule-copy": (target) => {
-    const day = target.dataset.day;
-    state.seller.scheduleCopy = state.seller.scheduleCopy?.from === day ? null : { from: day, targets: [] };
-    render();
-  },
-
-  "seller-schedule-copy-toggle": (target) => {
-    const copy = state.seller.scheduleCopy;
-    if (!copy) return;
-    const { day } = target.dataset;
-    copy.targets = copy.targets.includes(day) ? copy.targets.filter((id) => id !== day) : [...copy.targets, day];
-    render();
-  },
-
-  "seller-schedule-copy-apply": async () => {
-    const copy = state.seller.scheduleCopy;
-    if (!copy?.from || !copy.targets.length) return showToast("Pick at least one day.", "error");
-    const days = cloneScheduleDays();
-    const source = days[copy.from];
-    if (!source) return;
-    copy.targets.forEach((id) => { days[id] = source.map((range) => ({ ...range })); });
-    const names = copy.targets.map((id) => WEEK_DAYS.find((entry) => entry.id === id)?.short).filter(Boolean);
-    state.seller.scheduleCopy = null;
-    await saveSchedule(days);
-    showToast(`Hours copied to ${names.join(", ")}.`);
-    render();
-  },
-
-  "seller-preview-date": (target) => {
-    if (!state.seller.hoursPreview) return;
-    pickBookingDate(state.seller.hoursPreview, target.dataset.date);
-    render();
-  },
-
-  "seller-preview-month": (target) => {
-    if (!state.seller.hoursPreview) return;
-    shiftBookingMonth(state.seller.hoursPreview, target.dataset.delta);
-    render();
-  },
-
-  "seller-preview-slot": (target) => {
-    if (!state.seller.hoursPreview) return;
-    state.seller.hoursPreview.time = target.dataset.time;
-    render();
   },
 
   "seller-set-range": sellerUpdate((target) => ({ analyticsRange: Number(target.dataset.range) }))
@@ -607,7 +490,7 @@ Object.assign(FORMS, {
   "seller-save-profile": async (fields) => {
     await api.updateSellerProfile(fields);
     await refresh("sellers", "listings");
-    showToast("Profile saved for this demo session.");
+    showToast("Profile saved.");
   },
 
   "seller-save-store": async () => {
@@ -662,13 +545,6 @@ Object.assign(FORMS, {
     showToast(`Posted to ${store.name}.`);
   },
 
-  "seller-save-phone": async (fields) => {
-    await api.updateSellerSettings({ backupPhone: fields.backupPhone });
-    closeModal();
-    await refresh("sellerSettings");
-    showToast("Phone number saved for this demo.");
-  },
-
   "seller-payout-method": async () => {
     throw new Error("Connect or update payouts through Stripe Connect.");
   }
@@ -707,7 +583,6 @@ const SELLER_LIVE_VIEWS = ["seller-dashboard", "seller-inbox", "seller-notificat
 /* ---------- Seller-only UI wiring ---------- */
 
 if (IS_SELLER) {
-  let loadingHoursPreview = false;
   let lastView = null;
 
   /* A new order, a message from a buyer, or a notification. */
@@ -733,16 +608,6 @@ if (IS_SELLER) {
       }
     });
 
-    if (state.view === "seller-availability" && !state.seller.hoursPreview && !loadingHoursPreview) {
-      const service = firstServiceListing();
-      if (!service) return;
-      loadingHoursPreview = true;
-      run(async () => {
-        state.seller.hoursPreview = await loadBooking(service.id);
-        loadingHoursPreview = false;
-        render();
-      });
-    }
   });
 
   document.addEventListener("input", (event) => {
@@ -767,24 +632,4 @@ if (IS_SELLER) {
     }
   });
 
-  document.addEventListener("change", async (event) => {
-    const field = event.target;
-    if (field.dataset.scheduleDay) {
-      const days = cloneScheduleDays();
-      const range = days[field.dataset.scheduleDay]?.[Number(field.dataset.scheduleIndex)];
-      if (!range) return;
-      range[field.dataset.scheduleField] = Number(field.value);
-      if (range.end <= range.start) {
-        range.end = Math.min(range.start + 60, 21 * 60);
-        showToast("The end time has to be after the start.", "error");
-      }
-      await saveSchedule(days);
-      render();
-      return;
-    }
-    if (field.dataset.previewListing !== undefined) {
-      state.seller.hoursPreview = await loadBooking(field.value, state.seller.hoursPreview);
-      render();
-    }
-  });
 }

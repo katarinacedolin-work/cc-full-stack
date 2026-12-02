@@ -1,8 +1,7 @@
 # Campus Connect frontend
 
-The buyer marketplace and Seller Hub. Views, actions, and CSS stay as they were in the
-prototype. `shared/api.js` keeps its method names and return shapes; later PRs point each
-method at `/api/cc`.
+The buyer marketplace and Seller Hub. Every method in `shared/api.js` is a request to `/api/cc`.
+There is no sample data: what you see comes from Sharetribe and Postgres.
 
 ## Run it
 
@@ -17,9 +16,10 @@ yarn run dev-cc
 Then open `http://localhost:4000` for the buyer marketplace or `http://localhost:4000/sell`
 for the Seller Hub.
 
-`dev-cc-seed` loads the school services, apartment buildings and real estate agents listed in
-`server/cc/db/seed/directory.json`. It only adds entries that are not in the database yet. To
-change one that is already there, edit the file and run `yarn run dev-cc-seed --replace`.
+`dev-cc-seed` loads the school services, apartment buildings, real estate agents and campus
+employer jobs listed in `server/cc/db/seed/directory.json`. It only adds entries that are not in
+the database yet. To change one that is already there, edit the file and run
+`yarn run dev-cc-seed --replace`.
 
 ## Architecture
 
@@ -28,9 +28,8 @@ api.js  →  store.js (data cache + UI state)  →  views  →  actions  →  ap
 ```
 
 - **`shared/api.js`** — the only place that knows where data comes from. Every method is async
-  and returns plain JSON copies. Swap the bodies for `fetch` when the middleware is ready;
-  keep the names, arguments and return shapes.
-- **`shared/mock-data.js`** — seed for the mock. Delete once the API talks to a real service.
+  and returns plain JSON copies. Listing stats, analytics and seller reviews have no server
+  behind them yet, so they come back empty.
 - **`shared/store.js`** — `data` (API cache) and `state` (UI). Views read `data`; writes go
   through `api` then `load`/`refresh`.
 - **`shared/ui.js`** — registries (`VIEWS`, `ACTIONS`, `FORMS`, `NAV_PARENTS`,

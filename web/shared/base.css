@@ -298,8 +298,6 @@ h4 { font-size: 17px; margin-bottom: 6px; }
   .field.full { grid-column: auto; }
   .button-row.stretch { flex-direction: column; }
   .toast-region { right: 12px; bottom: 82px; width: calc(100% - 24px); }
-  .mode-switch-label { display: none; }
-  .mode-switch { width: 36px; height: 36px; padding: 0; justify-content: center; }
   body[data-mode="seller"] .seller-hub-tag { display: none !important; }
 }
 
@@ -318,24 +316,6 @@ h4 { font-size: 17px; margin-bottom: 6px; }
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.mode-switch:hover { border-color: var(--cobalt); background: #eef0ff; color: var(--cobalt); }
-.mode-switch.selling { background: var(--ink); border-color: var(--ink); color: #fff; }
-.mode-switch.selling:hover { background: #333; border-color: #333; color: #fff; }
-.mode-switch .svg-icon { width: 15px; height: 15px; }
 .profile-nav-button.seller-avatar-button { background: var(--cobalt); }
 .nav-badge[hidden], .mobile-badge[hidden] { display: none; }
 

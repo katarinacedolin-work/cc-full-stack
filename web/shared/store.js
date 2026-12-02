@@ -16,6 +16,7 @@ const data = {
   schoolServices: [],
   agents: [],
   apartments: [],
+  campusJobs: [],
   listings: [],
   sellers: [],
   stores: [],
@@ -27,7 +28,6 @@ const data = {
 
   /* The buyer's account. */
   account: { displayName: "" },
-  paymentMethods: [],
   orders: [],
 
   /* The seller's account. */
@@ -37,8 +37,6 @@ const data = {
   analytics: { days: [], sources: [], ratings: {} },
   reviews: [],
   sellerSettings: {},
-  schedule: { timezone: "", days: {} },
-  calendar: { connected: false, email: "", events: [] },
   payouts: { available: 0, pending: 0, method: "", schedule: "", history: [] }
 };
 
@@ -48,6 +46,7 @@ const LOADERS = {
   schoolServices: api.getSchoolServices,
   agents: api.getAgents,
   apartments: api.getApartments,
+  campusJobs: api.getCampusJobs,
   listings: api.getListings,
   sellers: api.getSellers,
   stores: api.getStores,
@@ -57,7 +56,6 @@ const LOADERS = {
   conversations: api.getConversations,
   notifications: api.getNotifications,
   account: api.getAccount,
-  paymentMethods: api.getPaymentMethods,
   orders: api.getOrders,
   sellerOrders: api.getSellerOrders,
   door: api.getDoor,
@@ -65,15 +63,13 @@ const LOADERS = {
   analytics: api.getAnalytics,
   reviews: api.getReviews,
   sellerSettings: api.getSellerSettings,
-  schedule: api.getSchedule,
-  calendar: api.getCalendar,
   payouts: api.getPayouts
 };
 
 /** What each page fetches when it opens. */
 const SHARED_DATA = ["session", "categories", "listings", "sellers", "stores", "conversations", "notifications"];
-const BUYER_DATA = [...SHARED_DATA, "schoolServices", "agents", "apartments", "jobs", "housing", "ticketPosts", "account", "paymentMethods", "orders"];
-const SELLER_DATA = [...SHARED_DATA, "sellerOrders", "door", "listingStats", "analytics", "reviews", "sellerSettings", "schedule", "calendar", "payouts"];
+const BUYER_DATA = [...SHARED_DATA, "schoolServices", "agents", "apartments", "campusJobs", "jobs", "housing", "ticketPosts", "account", "orders"];
+const SELLER_DATA = [...SHARED_DATA, "sellerOrders", "door", "listingStats", "analytics", "reviews", "sellerSettings", "payouts"];
 
 /** Fetches the named parts of `data` again: `await load("listings", "stores")`. */
 async function load(...keys) {
@@ -90,6 +86,7 @@ const NAVIGATION_DEFAULTS = {
   jobQuery: "",
   ticketQuery: "",
   selectedJobId: null,
+  selectedCampusJobId: null,
   selectedHousingId: null,
   selectedAgentId: null,
   selectedApartmentId: null,
@@ -101,6 +98,7 @@ const state = {
   view: HOME_VIEW,
   notificationsOpen: false,
   authError: "",
+  devLogin: false,
   authEmail: "",
   authNotice: "",
   googleFirstName: "",
@@ -156,9 +154,7 @@ const state = {
     profileSection: "public",
     reviewsFilter: "all",
     scanResult: null,
-    doorEventId: null,
-    hoursPreview: null,
-    scheduleCopy: null
+    doorEventId: null
   }
 };
 
@@ -182,7 +178,7 @@ const getStore = (id) => data.stores.find((store) => store.id === id);
 const storesForSeller = (sellerId) => data.stores.filter((store) => store.sellerId === sellerId);
 /**
  * A listing is on a store only when this seller owns that store.
- * Matching `storeId` alone would let a listing show up on a demo shop or another seller's shop.
+ * Matching `storeId` alone would let a listing show up on another seller's shop.
  */
 const listingOnStore = (listing, store) =>
   Boolean(listing && store && listing.storeId && listing.sellerId) &&

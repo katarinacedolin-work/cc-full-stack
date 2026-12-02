@@ -82,10 +82,10 @@ body.seller-locked .profile-nav-button { display: none; }
   background: #fff;
   box-shadow: 0 1px 2px rgba(21, 21, 21, 0.04), 0 6px 16px rgba(21, 21, 21, 0.05);
 }
-.snapshot-card.coral { --snapshot-accent: #e07a72; }
-.snapshot-card.lilac { --snapshot-accent: #8b74d6; }
-.snapshot-card.butter { --snapshot-accent: #c49212; }
-.snapshot-card.mint { --snapshot-accent: #1d7a4a; }
+.snapshot-card.coral { --snapshot-accent: var(--coral); }
+.snapshot-card.lilac { --snapshot-accent: var(--lilac); }
+.snapshot-card.butter { --snapshot-accent: var(--butter); }
+.snapshot-card.mint { --snapshot-accent: var(--mint); }
 .snapshot-label {
   color: var(--muted);
   font-size: 11px;

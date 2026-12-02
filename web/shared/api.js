@@ -1,197 +1,46 @@
 /**
  * The data layer. This is the only file that knows where data comes from.
  *
- * Every function on `api` is async and takes and returns plain JSON, so each one maps onto one request.
- * Today they run against an in-memory mock database (mock-data.js). To connect a real service, replace
- * the function bodies with requests and keep the names, arguments and return shapes.
+ * Every function on `api` is async and takes and returns plain JSON, so each one maps onto one request
+ * to the Campus Connect server (`/api/cc`).
  *
  * What the rest of the app relies on:
  *  - Results are copies. Nothing the app holds changes until it asks again.
  *  - A failure is a thrown Error whose message can be shown to the user as it is.
- *  - Anything a server would decide is decided here: ids, timestamps, stock, order status, who is notified.
- *  - "Me" is whoever is signed in. In the mock that is the buyer account on index.html and the seller
- *    account on seller.html.
+ *  - Anything a server would decide is decided there: ids, timestamps, stock, order status, who is notified.
+ *  - "Me" is whoever is signed in.
+ *  - Lists that cannot be loaded come back empty rather than failing the whole page. A few things have no
+ *    server behind them yet (listing stats, analytics and seller reviews). They are empty until they do.
  */
 const api = (() => {
-  const HANDOFF_KEY = "campus-connect-mock-db";
   const asSeller = document.body.dataset.mode === "seller";
-  const db = restoreHandoff() || createMockDb();
 
-  /* ---------- Mock plumbing ---------- */
-
-  let sequence = 0;
-  const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${sequence++}`;
-  const now = () => new Date().toISOString();
   const fail = (message) => { throw new Error(message); };
-  const find = (list, id, what) => list.find((item) => item.id === id) || fail(`That ${what} is no longer here.`);
   const pick = (source, keys) => Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
   const requireAll = (fields, keys, message) => keys.every((key) => String(fields[key] ?? "").trim()) || fail(message);
 
-  const me = () => (asSeller ? db.seller : db.buyer);
-  const mySellerProfile = () => find(db.sellers, me().id, "profile");
-  const myName = () => (asSeller ? mySellerProfile().name : db.buyer.account.displayName);
-  const listingOf = (order) => db.listings.find((listing) => listing.id === order.listingId);
-  const myListing = (id) => {
-    const listing = find(db.listings, id, "listing");
-    return listing.sellerId === me().id ? listing : fail("Only the seller can change that listing.");
-  };
-  const statsFor = (listingId) => (db.seller.listingStats[listingId] ||= { views: 0, saves: 0, messages: 0, orders: 0 });
+  /**
+   * What listings are sorted into. Listings come from the server with a category name, and a name that is
+   * not in this list is still shown. `kind` says whether the category is for services or for products.
+   */
+  const CATEGORIES = [
+    { name: "Learn", dot: "sky", kind: "service", icon: "book-open" },
+    { name: "Create", dot: "lilac", kind: "service", icon: "palette" },
+    { name: "Beauty", dot: "coral", kind: "service", icon: "sparkles" },
+    { name: "Tech", dot: "mint", kind: "service", icon: "laptop" },
+    { name: "Lifestyle", dot: "butter", kind: "service", icon: "sun" },
+    { name: "Help", dot: "sky", kind: "service", icon: "hand-helping" },
+    { name: "Events", dot: "coral", kind: "service", icon: "calendar-star" },
+    { name: "Furniture", dot: "butter", kind: "product", icon: "lamp" },
+    { name: "Clothing", dot: "lilac", kind: "product", icon: "shirt" },
+    { name: "Textbooks", dot: "sky", kind: "product", icon: "book" }
+  ];
 
-  function restoreHandoff() {
-    const saved = sessionStorage.getItem(HANDOFF_KEY);
-    sessionStorage.removeItem(HANDOFF_KEY);
-    try {
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  }
+  /** How many days of history the Seller Hub charts can look back over (the longest range is 90, and it compares to the 90 before). */
+  const ANALYTICS_DAYS = 180;
 
   const listeners = new Set();
   const emit = (event) => listeners.forEach((listener) => listener(event));
-
-  /** Adds a notification, unless that person turned the category off in their settings. */
-  function notify(account, settingKey, notification) {
-    const settings = account.settings || account.account;
-    if (settings[settingKey]) account.notifications.unshift({ id: newId("note"), unread: true, at: now(), ...notification });
-  }
-
-  function startConversation(account, conversation) {
-    account.conversations.unshift({ unread: false, messages: [], ...conversation });
-    return account.conversations[0];
-  }
-
-  /** The demo buyer and the demo seller share one thread. A message sent on one page shows up on the other. */
-  function mirrorOf(conversation) {
-    return asSeller
-      ? db.buyer.conversations.find((entry) => entry.id === conversation.buyerThreadId)
-      : db.seller.conversations.find((entry) => entry.buyerThreadId === conversation.id);
-  }
-
-  /** Keeps the seller's name on their profile and on every listing card that shows it. */
-  function renameSeller(sellerId, name) {
-    const seller = find(db.sellers, sellerId, "profile");
-    Object.assign(seller, { name, initials: initialsOf(name) });
-    db.listings.filter((listing) => listing.sellerId === sellerId).forEach((listing) => Object.assign(listing, { seller: name, initials: seller.initials }));
-  }
-
-  /* ---------- Availability ---------- */
-
-  const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-  const BOOKING_WINDOW_DAYS = 60;
-  const SLOT_STEP_MINUTES = 30;
-  const OPEN_STATUSES = ["requested", "confirmed"];
-
-  /** The demo seller's services are booked from her weekly hours. Every other seller lists fixed openings. */
-  const usesWeeklyHours = (listing) => listing.kind === "service" && listing.sellerId === db.seller.id;
-
-  /** When the seller is already taken on a day: open bookings, plus calendar events once a calendar is connected. */
-  function busyBlocks(date) {
-    const bookings = db.seller.orders
-      .filter((order) => order.kind === "service" && order.date === date && OPEN_STATUSES.includes(order.status))
-      .map((order) => ({ start: clockMinutes(order.time), length: durationMinutes(listingOf(order)) }));
-    const events = db.seller.calendar.connected
-      ? db.seller.calendar.events.filter((event) => event.date === date).map((event) => ({ start: clockMinutes(event.time), length: 60 }))
-      : [];
-    return [...bookings, ...events];
-  }
-
-  function weeklySlots(listing) {
-    const duration = durationMinutes(listing);
-    const clock = new Date();
-    const minutesNow = clock.getHours() * 60 + clock.getMinutes();
-    const slots = [];
-    for (let offset = 0; offset < BOOKING_WINDOW_DAYS; offset += 1) {
-      const date = addDays(todayKey(), offset);
-      const busy = busyBlocks(date);
-      db.seller.schedule.days[WEEKDAYS[parseDateKey(date).getDay()]].forEach((range) => {
-        for (let start = range.start; start + duration <= range.end; start += SLOT_STEP_MINUTES) {
-          const past = offset === 0 && start <= minutesNow;
-          const taken = busy.some((block) => start < block.start + block.length && start + duration > block.start);
-          if (!past && !taken) slots.push({ date, time: clockLabel(start) });
-        }
-      });
-    }
-    return slots;
-  }
-
-  /** Seed listings describe openings as labels such as "Sat · 2:00 PM". Each becomes the next date that matches. */
-  function dateForLabel(day) {
-    const today = todayKey();
-    if (day === "Today") return today;
-    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(day);
-    if (day === "Tomorrow" || weekday >= 0) {
-      for (let offset = 1; offset <= 7; offset += 1) {
-        const date = addDays(today, offset);
-        if (day === "Tomorrow" || parseDateKey(date).getDay() === weekday) return date;
-      }
-    }
-    const dated = new Date(`${day}, ${new Date().getFullYear()}`);
-    if (Number.isNaN(dated.getTime())) return null;
-    if (dateKey(dated) < today) dated.setFullYear(dated.getFullYear() + 1);
-    return dateKey(dated);
-  }
-
-  function fixedSlots(listing) {
-    return (listing.slots || [])
-      .map((label) => {
-        const [day, time = ""] = label.split(" · ");
-        return { date: dateForLabel(day), time };
-      })
-      .filter((slot) => slot.date)
-      .sort((a, b) => a.date.localeCompare(b.date) || (clockMinutes(a.time) ?? 0) - (clockMinutes(b.time) ?? 0));
-  }
-
-  /* ---------- Orders ---------- */
-
-  function makeTicketCode() {
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    return `CC${Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("")}`;
-  }
-
-  /** An order the demo buyer placed with the demo seller shows up in her Seller Hub. */
-  function deliverToSeller(order, listing) {
-    const buyerName = db.buyer.account.displayName;
-    const pickupNote = { product: "Pickup once you accept", ticket: [listing.availability, listing.meeting].filter(Boolean).join(" · ") }[order.kind];
-    const sellerOrder = {
-      id: newId("so"), listingId: listing.id, kind: order.kind, buyer: buyerName, initials: initialsOf(buyerName), accent: "lilac",
-      status: order.status, date: order.date, time: order.time, qty: order.quantity, amount: order.total, when: pickupNote,
-      placedAt: order.placedAt, updatedAt: order.placedAt, note: "", ticketCode: order.ticketCode, buyerOrderId: order.id,
-      conversationId: db.seller.conversations.find((conversation) => conversation.buyerThreadId)?.id || null
-    };
-    order.sellerOrderId = sellerOrder.id;
-    db.seller.orders.unshift(sellerOrder);
-    const title = order.kind === "ticket" ? "Ticket sold" : order.kind === "product" ? "New order" : order.status === "confirmed" ? "New booking" : "New booking request";
-    notify(db.seller, "notifyRequests", { category: "orders", title, body: `${buyerName} · ${listing.title}`, emoji: listing.emoji, accent: listing.accent, action: "order", orderId: sellerOrder.id });
-  }
-
-  /** Copies a change the seller made onto the buyer's side of the same order, and tells the buyer. */
-  function syncBuyerOrder(sellerOrder, title) {
-    const order = db.buyer.orders.find((entry) => entry.id === sellerOrder.buyerOrderId);
-    if (!order) return;
-    Object.assign(order, pick(sellerOrder, ["status", "date", "time", "cancelReason"]));
-    const listing = listingOf(order);
-    const when = order.date && OPEN_STATUSES.includes(order.status) ? ` · ${slotLabel(order)}` : "";
-    notify(db.buyer, "notifyOrders", { title, body: `${listing?.title || "Your order"}${when}`, emoji: listing?.emoji || "✦", accent: listing?.accent || "lilac", action: "order", orderId: order.id });
-  }
-
-  function completeSellerOrder(order) {
-    Object.assign(order, { status: "completed", updatedAt: now() });
-    db.seller.payouts.available += order.amount;
-    statsFor(order.listingId).orders += 1;
-  }
-
-  const NEXT_STATUSES = { requested: ["confirmed", "cancelled"], confirmed: ["ready", "completed", "cancelled"], ready: ["completed", "cancelled"] };
-
-  /* ---------- Listings ---------- */
-
-  const CERTIFICATION_BY_CATEGORY = { Learn: "tutor", Create: "creator", Beauty: "nail tech", Tech: "editor", Help: "campus helper", Events: "event photographer" };
-  const LISTING_FIELDS = ["title", "category", "price", "unit", "description", "meeting", "emoji", "accent", "status", "quantityAvailable", "condition", "availability"];
-
-  function cardBrand(digits) {
-    if (/^3[47]/.test(digits)) return "Amex";
-    return { 4: "Visa", 5: "Mastercard", 6: "Discover" }[digits[0]] || "Card";
-  }
 
   /* ---------- Endpoints ---------- */
 
@@ -242,15 +91,16 @@ const api = (() => {
   /* ---------- Boards and the directory ---------- */
 
   /**
-   * School services, apartment buildings and agents arrive in one request, and the team changes them
-   * rarely, so they are asked for once per page. A failed request is tried again the next time.
+   * School services, apartment buildings, agents and campus jobs arrive in one request, and the team
+   * changes them rarely, so they are asked for once per page. A failed request is tried again the
+   * next time.
    */
   let directory = null;
   function getDirectory() {
     directory ||= ccFetch("/directory").catch((error) => {
       console.error(error);
       directory = null;
-      return { schoolServices: [], apartments: [], agents: [] };
+      return { schoolServices: [], apartments: [], agents: [], campusJobs: [] };
     });
     return directory;
   }
@@ -320,51 +170,25 @@ const api = (() => {
     if (listeners.size) watchForChanges();
   }
 
-  /**
-   * Away mode is stored on the Sharetribe profile. The mock settings object is rebuilt on
-   * every load, so without this the toggle reads off while the listings stay closed.
-   */
-  async function syncAwayMode(settings) {
+  /** Away mode is stored on the Sharetribe profile, so the session is where to read it. */
+  async function readAwayMode() {
     try {
       const { session } = await ccFetch("/session");
-      if (session && typeof session.awayMode === "boolean") settings.awayMode = session.awayMode;
+      return Boolean(session?.awayMode);
     } catch {
-      // Sharetribe is not configured. The in-memory flag is the source of truth.
+      return false;
     }
-    return settings;
-  }
-
-  /** Demo listings only. Live listings are paused by POST /listings/away, which must succeed first. */
-  function applyMockAway(away) {
-    db.listings.filter((listing) => listing.sellerId === db.seller.id).forEach((listing) => {
-      if (away && (listing.status || "active") === "active") {
-        Object.assign(listing, { status: "paused", awayPaused: true });
-      } else if (!away && listing.awayPaused) {
-        Object.assign(listing, { status: "active", awayPaused: undefined });
-      }
-    });
-  }
-
-  /** Times this browser already booked, so the picker and checkout agree until the page reloads. */
-  function withoutBookedSlots(listingId, slots) {
-    const taken = new Set(
-      db.buyer.orders
-        .filter((order) => order.listingId === listingId && order.kind === "service" && order.date && order.time && OPEN_STATUSES.includes(order.status))
-        .map((order) => `${order.date}|${order.time}`)
-    );
-    return (slots || []).filter((slot) => !taken.has(`${slot.date}|${slot.time}`));
   }
 
   const endpoints = {
-    /* Session — these hit the real /api/cc auth routes. Everything else is still mock for now. */
+    /* Session */
 
     getSession: async () => {
-      const { session } = await ccFetch("/session");
+      const session = (await ccFetch("/session")).session;
       lastSession = session || null;
       return session || { userId: "" };
     },
     signOut: async () => {
-      sessionStorage.removeItem(HANDOFF_KEY);
       try {
         await ccFetch("/logout", { method: "POST", body: {} });
       } catch {
@@ -382,6 +206,12 @@ const api = (() => {
       restartWatchingChanges();
       return session;
     },
+    /** Development only. Signs in as the empty test student. The route is absent outside development. */
+    devLogin: async () => {
+      const { session } = await ccFetch("/dev-login", { method: "POST", body: {} });
+      restartWatchingChanges();
+      return session;
+    },
     signupWithGoogle: async (fields) => {
       const { session } = await ccFetch("/signup-with-google", { method: "POST", body: fields });
       restartWatchingChanges();
@@ -392,12 +222,39 @@ const api = (() => {
 
     /* Catalog */
 
-    getCategories: () => db.categories,
-    /** What the team lists by hand. An agent is { id, name, initials, brokerage, focus, summary, website, accent }. */
+    getCategories: () => CATEGORIES,
+    /**
+     * What the team lists by hand. An agent is
+     * { id, name, initials, brokerage, focus, summary, website, accent }.
+     * A campus job is
+     * { id, title, kicker, meta, price, accent, emoji, summary, facts, website, websiteLabel }.
+     */
     getSchoolServices: async () => (await getDirectory()).schoolServices,
     getAgents: async () => (await getDirectory()).agents,
     getApartments: async () => (await getDirectory()).apartments,
-    getSellers: () => db.sellers,
+    getCampusJobs: async () => (await getDirectory()).campusJobs,
+
+    /**
+     * The sellers behind what is on screen: the owners of the listings and stores that came back, and the signed-in
+     * seller once they have a store or a listing.
+     */
+    getSellers: async () => {
+      const [listings, stores, mine] = await Promise.all([
+        endpoints.getListings().catch(() => []),
+        endpoints.getStores(),
+        endpoints.getMySellerProfile()
+      ]);
+      const ids = [...new Set([...listings, ...stores].map((entry) => entry.sellerId).filter(Boolean))].slice(0, 100);
+      const others = ids.length
+        ? (await ccFetch(`/sellers?ids=${encodeURIComponent(ids.join(","))}`).catch(() => ({ sellers: [] }))).sellers
+        : [];
+      const byId = new Map(others.map((seller) => [seller.id, seller]));
+      if (mine) byId.set(mine.id, mine);
+      return [...byId.values()];
+    },
+
+    /** The signed-in student's own seller card, or null until they have a store or a listing. */
+    getMySellerProfile: async () => (await ccFetch("/seller-profile").catch(() => ({ seller: null }))).seller,
     getStores: async () => {
       try {
         const { stores } = await ccFetch("/stores");
@@ -408,30 +265,18 @@ const api = (() => {
       }
     },
     /**
-     * Services booked from weekly hours also carry `nextOpening` ({ date, time } or null).
-     * A failed `/listings` request is an error. Seed listings must not stand in for the live catalog.
+     * A failed `/listings` request is an error: nothing stands in for the live catalog.
      */
     getListings: async () => {
       const mine = document.body.dataset.mode === "seller";
       const { listings } = await ccFetch(`/listings${mine ? "?mine=1" : ""}`);
       if (!Array.isArray(listings)) fail("Could not load listings.");
-      return listings.map((listing) =>
-        usesWeeklyHours(listing) ? { ...listing, nextOpening: weeklySlots(listing)[0] || null } : listing
-      );
+      return listings;
     },
-    /**
-     * Open times for a service. `duration` is set for a full calendar.
-     * Seed listings stay on the demo calendar. Every other id is a Sharetribe listing.
-     */
+    /** Open times for a service. `duration` is set for a full calendar. */
     getAvailability: async (listingId) => {
-      const local = db.listings.find((listing) => listing.id === listingId);
-      if (local) {
-        return usesWeeklyHours(local)
-          ? { duration: durationMinutes(local), slots: weeklySlots(local) }
-          : { duration: null, slots: fixedSlots(local) };
-      }
       const availability = await ccFetch(`/listings/${encodeURIComponent(listingId)}/availability`);
-      return { duration: availability.duration ?? null, slots: withoutBookedSlots(listingId, availability.slots) };
+      return { duration: availability.duration ?? null, slots: availability.slots || [] };
     },
 
     createListing: async (fields) => {
@@ -503,12 +348,12 @@ const api = (() => {
 
     /* Account */
 
-    /** The name and email come from the session, and the notification switches from the server. The privacy switches are still mock. */
+    /** The name and email come from the session, and the notification switches from the server. */
     getAccount: async () => {
       if (!lastSession) await endpoints.getSession();
       return {
-        ...db.buyer.account,
-        ...(lastSession ? { displayName: lastSession.displayName, email: lastSession.email } : {}),
+        displayName: lastSession?.displayName || "",
+        email: lastSession?.email || "",
         ...(await getNotifySettings())
       };
     },
@@ -520,33 +365,7 @@ const api = (() => {
         lastSession = session;
       }
       await saveNotifySettings(changes);
-      Object.assign(db.buyer.account, pick(changes, ["profileVisible", "showCampus"]));
       return endpoints.getAccount();
-    },
-
-    getPaymentMethods: () => db.buyer.paymentMethods,
-
-    /** Takes the card form as typed. Only the brand, last four digits and expiry are kept. */
-    addPaymentMethod: ({ name, number, exp }) => {
-      const digits = String(number ?? "").replace(/\D/g, "");
-      const expiry = String(exp ?? "").match(/^(0[1-9]|1[0-2])\s*\/\s*(\d{2})$/);
-      if (!name || digits.length < 13 || digits.length > 19 || !expiry) fail("Check the name, card number, and expiration.");
-      const today = new Date();
-      if (new Date(2000 + Number(expiry[2]), Number(expiry[1]), 1) <= today) fail("That card is expired.");
-      const methods = db.buyer.paymentMethods;
-      methods.push({ id: newId("card"), brand: cardBrand(digits), last4: digits.slice(-4), exp: `${expiry[1]}/${expiry[2]}`, name, isDefault: methods.length === 0 });
-      return methods.at(-1);
-    },
-
-    removePaymentMethod: (id) => {
-      const removed = find(db.buyer.paymentMethods, id, "card");
-      db.buyer.paymentMethods = db.buyer.paymentMethods.filter((method) => method.id !== id);
-      if (removed.isDefault && db.buyer.paymentMethods[0]) db.buyer.paymentMethods[0].isDefault = true;
-    },
-
-    setDefaultPaymentMethod: (id) => {
-      find(db.buyer.paymentMethods, id, "card");
-      db.buyer.paymentMethods.forEach((method) => { method.isDefault = method.id === id; });
     },
 
     /* Buying */
@@ -682,9 +501,10 @@ const api = (() => {
       await ccFetch("/support", { method: "POST", body: { topic, message, orderId } });
     },
 
+    /** A report is a support request the team reads, with the reason as its topic. */
     submitReport: ({ reason, message }) => {
       if (!message) fail("Describe what happened.");
-      db.reports.push({ id: newId("report"), reason, message, from: me().id, at: now() });
+      return endpoints.createSupportCase({ topic: `Report · ${reason}`, message });
     },
 
     /* Selling: orders */
@@ -770,73 +590,45 @@ const api = (() => {
     /** Finds or starts the seller's thread with the buyer of an order. */
     openOrderConversation: (orderId) => endpoints.openConversation({ orderId }),
 
-    /* Selling: performance */
+    /* Selling: performance. The server does not track these yet, so they are empty. */
 
     /** { [listingId]: { views, saves, messages, orders } } */
-    getListingStats: () => db.seller.listingStats,
-    /** { days: [{ views, orders, earnings }] oldest first and ending today, sources: [{ label, share }], ratings: { 5: n, … } } */
-    getAnalytics: () => db.seller.analytics,
-    getReviews: () => db.seller.reviews,
+    getListingStats: () => ({}),
+    /**
+     * { days: [{ views, orders, earnings }] oldest first and ending today, sources: [{ label, share }], ratings: { 5: n, … } }
+     * Every day is zero until the server tracks them. The charts need a full window of days to draw.
+     */
+    getAnalytics: () => ({
+      days: Array.from({ length: ANALYTICS_DAYS }, () => ({ views: 0, orders: 0, earnings: 0 })),
+      sources: [],
+      ratings: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
+    }),
+    getReviews: () => [],
 
-    replyToReview: (id, reply) => {
-      const review = find(db.seller.reviews, id, "review");
-      if (!reply) fail("Write a reply first.");
-      review.reply = reply;
-      return review;
-    },
+    replyToReview: () => fail("Replying to reviews is not available yet."),
 
-    /* Selling: settings, hours and calendar */
+    /* Selling: settings */
 
-    getSellerSettings: async () => {
-      await syncAwayMode(db.seller.settings);
-      return { ...db.seller.settings, ...(await getNotifySettings()) };
-    },
+    /** The notification switches from the server, and away mode from the profile. */
+    getSellerSettings: async () => ({
+      awayMode: await readAwayMode(),
+      ...(await getNotifySettings())
+    }),
 
     /** Turning `awayMode` on pauses every active listing. Turning it off brings those same listings back. */
     updateSellerSettings: async (changes) => {
-      const settings = db.seller.settings;
-      // Read the saved flag before applying the click. A reload leaves the mock at off,
-      // and treating that as the previous value would close more listings instead of restoring them.
-      if ("awayMode" in changes) await syncAwayMode(settings);
-      const wasAway = settings.awayMode;
+      // Read the saved flag before applying the click, so the server is only asked when it changes.
+      const wasAway = "awayMode" in changes ? await readAwayMode() : null;
       await saveNotifySettings(changes);
-      const next = pick(changes, Object.keys(settings).filter((key) => !NOTIFY_KEYS.includes(key)));
-      if ("awayMode" in next && next.awayMode !== wasAway) {
-        try {
-          await ccFetch("/listings/away", { method: "POST", body: { away: next.awayMode } });
-        } catch (error) {
-          // Only the demo, with no Sharetribe keys, may pause in-memory listings.
-          // Any other failure leaves the toggle where it was so the seller is not told it worked.
-          if (error.code !== "sharetribe-not-configured") throw error;
-          applyMockAway(next.awayMode);
-        }
+      if ("awayMode" in changes && Boolean(changes.awayMode) !== wasAway) {
+        await ccFetch("/listings/away", { method: "POST", body: { away: Boolean(changes.awayMode) } });
       }
-      Object.assign(settings, next);
       return endpoints.getSellerSettings();
     },
 
-    /** { timezone, days: { sun: [{ start, end }], … } } with times as minutes after midnight. */
-    getSchedule: () => db.seller.schedule,
-
-    updateSchedule: (days) => {
-      WEEKDAYS.forEach((day) => {
-        const ranges = (days[day] || []).map((range) => ({ start: Number(range.start), end: Number(range.end) }));
-        if (ranges.some((range) => !(range.end > range.start))) fail("The end time has to be after the start.");
-        db.seller.schedule.days[day] = ranges.sort((a, b) => a.start - b.start);
-      });
-      return db.seller.schedule;
-    },
-
-    /** { connected, email, events: [{ date, time, title }] }. Events are empty until a calendar is connected. */
-    getCalendar: () => (db.seller.calendar.connected ? db.seller.calendar : { connected: false, email: "", events: [] }),
-    connectCalendar: () => { db.seller.calendar.connected = true; },
-    disconnectCalendar: () => { db.seller.calendar.connected = false; },
-
-    updateSellerProfile: ({ name, handle, campus, bio, response }) => {
-      if (!name || !handle) fail("Add a name and a handle.");
-      Object.assign(mySellerProfile(), { handle: handle.replace(/^@?/, "@"), campus, bio, response });
-      renameSeller(me().id, name);
-      return mySellerProfile();
+    updateSellerProfile: async (fields) => {
+      const { seller } = await ccFetch("/seller-profile", { method: "PATCH", body: fields });
+      return seller;
     },
 
     /** `changes`: name, handle, tagline, emoji, accent, announcement, about, policies, collections. */
@@ -851,34 +643,20 @@ const api = (() => {
           .filter((collection) => String(collection.name || "").trim())
           .map((collection) => ({ name: collection.name.trim(), listingIds: collection.listingIds || [] }));
       }
-      try {
-        const { store } = await ccFetch(`/stores/${encodeURIComponent(id)}`, { method: "PUT", body: fields });
-        return store;
-      } catch (error) {
-        // Seed data is only used when the stores API is unreachable. A store that exists
-        // only on the seller's profile is not in that list, so the API error is shown.
-        const offline = !error.status || error.status >= 500;
-        const store = offline ? db.stores.find((entry) => entry.id === id) : null;
-        if (!store) throw error;
-        if (store.sellerId !== me().id) fail("Only the owner can change that store.");
-        return Object.assign(store, fields);
-      }
+      const { store } = await ccFetch(`/stores/${encodeURIComponent(id)}`, { method: "PUT", body: fields });
+      return store;
     },
 
     /* Selling: payouts */
 
-    /** { available, pending, method, schedule, history: [{ id, at, amount, status }] } */
+    /** { available, pending, method, schedule, history: [{ id, at, amount, status }] }. Empty when it can't be loaded. */
     getPayouts: async () => {
       try {
         const { payouts } = await ccFetch("/payouts");
         return payouts;
-      } catch {
-        return {
-          ...db.seller.payouts,
-          pending: db.seller.orders
-            .filter((order) => ["confirmed", "ready"].includes(order.status))
-            .reduce((sum, order) => sum + order.amount, 0)
-        };
+      } catch (error) {
+        console.error(error);
+        return { available: 0, pending: 0, method: "", schedule: "", history: [] };
       }
     },
 
@@ -909,9 +687,6 @@ const api = (() => {
     subscribe: (listener) => {
       listeners.add(listener);
       watchForChanges();
-    },
-
-    /** Mock only. Carries the demo data to the other page, so switching between buying and selling keeps what you did. */
-    keepDemoData: () => sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(db))
+    }
   };
 })();

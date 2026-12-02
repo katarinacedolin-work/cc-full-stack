@@ -67,7 +67,7 @@ function closeModal() {
   document.querySelector("#modal-root").innerHTML = "";
 }
 
-/** Copies a link to a buyer page, such as "listing/maya-portraits". The buyer page opens it on load. */
+/** Copies a link to a buyer page, such as "listing/<listing id>". The buyer page opens it on load. */
 async function shareLink(path) {
   const link = new URL(`index.html#/${path}`, location.href).href;
   try {

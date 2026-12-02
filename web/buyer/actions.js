@@ -1,5 +1,8 @@
 /** Buyer actions: what every button (ACTIONS) and form (FORMS) on the buyer pages does. */
 
+/** External seller application form. Empty until the link is ready. */
+const SELLER_APPLICATION_URL = "";
+
 /* ---------- Helpers ---------- */
 
 /** Makes an action that copies values into `state` and redraws: `update((target) => ({ storeTab: target.dataset.tab }))`. */
@@ -22,7 +25,7 @@ async function ensureConfig() {
 }
 
 const STORE_PAGE_DEFAULTS = { storeTab: "shop", storeCollection: "All", storeQuery: "", storeKind: "all" };
-const ACCOUNT_SETTING_LABELS = { notifyMessages: "Message notifications", notifyOrders: "Order notifications", profileVisible: "Profile visibility", showCampus: "Campus on your profile" };
+const ACCOUNT_SETTING_LABELS = { notifyMessages: "Message notifications", notifyOrders: "Order notifications" };
 
 /** The buyer views that redraw when a message, a notification or an order changes on its own. */
 const BUYER_LIVE_VIEWS = ["inbox", "you", "order"];
@@ -293,15 +296,16 @@ Object.assign(ACTIONS, {
 
   "toggle-job-form": update(() => ({ jobFormOpen: !state.jobFormOpen })),
   "toggle-housing-form": update(() => ({ housingFormOpen: !state.housingFormOpen })),
-  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, jobFormOpen: false }),
+  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false }),
+  "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
   "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false }),
   "open-agent": (target) => setView("housing", { selectedAgentId: target.dataset.id, selectedHousingId: null, selectedApartmentId: null, housingFormOpen: false }),
   "open-apartment": (target) => setView("housing", { selectedApartmentId: target.dataset.id, selectedHousingId: null, selectedAgentId: null, housingFormOpen: false }),
-  "close-board-item": update(() => ({ selectedJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null })),
+  "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null })),
   /* Takes down one of your own posts: a job, a place or a ticket post. */
   "remove-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
-    Object.assign(state, { selectedJobId: null, selectedHousingId: null });
+    Object.assign(state, { selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null });
     await refresh(BOARD_DATA[target.dataset.kind]);
     showToast("Your post is off the board.");
   },
@@ -320,19 +324,16 @@ Object.assign(ACTIONS, {
     await refresh("account");
     showToast(`${ACCOUNT_SETTING_LABELS[key]} ${account[key] ? "on" : "off"}.`);
   },
-  "set-default-payment": async (target) => {
-    await api.setDefaultPaymentMethod(target.dataset.id);
-    await refresh("paymentMethods");
-    showToast("Default card updated.");
-  },
-  "remove-payment": async (target) => {
-    await api.removePaymentMethod(target.dataset.id);
-    await refresh("paymentMethods");
-    showToast("Card removed.");
-  },
-
   /* Selling */
 
+  /* Buyer "Apply to sell" opens the seller application when a URL is set. */
+  "start-selling": () => {
+    if (SELLER_APPLICATION_URL) {
+      window.open(SELLER_APPLICATION_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+    showToast("Seller applications open soon.");
+  },
   "choose-sell-kind": update((target) => ({ sellKind: target.dataset.kind, sellMerchandiseType: target.dataset.kind === "product" ? state.sellMerchandiseType : null })),
   "choose-merchandise-type": update((target) => ({ sellMerchandiseType: target.dataset.merchandiseType })),
   "cancel-sell": update(() => ({ sellKind: null, sellMerchandiseType: null }))
@@ -379,12 +380,6 @@ Object.assign(FORMS, {
     await refresh("account", "session", "sellers", "listings");
     showToast("Account saved.");
   },
-  "save-payment": async (fields) => {
-    const method = await api.addPaymentMethod(fields);
-    await refresh("paymentMethods");
-    showToast(`${method.brand} ending in ${method.last4} saved for this session.`);
-  },
-
   "submit-order-problem": async (fields, form) => {
     const order = data.orders.find((entry) => entry.id === form.dataset.id);
     if (order?.kind === "product") {
@@ -413,7 +408,7 @@ Object.assign(FORMS, {
     await load("listings");
     Object.assign(state, { sellKind: null, sellMerchandiseType: null });
     await openListing(listing.id);
-    showToast("Your demo listing is live in this session.");
+    showToast("Your listing is live.");
   }
 });
 
@@ -441,7 +436,8 @@ const DEEP_LINKS = {
   listing: (id) => openListing(id),
   store: (id) => openStore(id),
   seller: (id) => setView("seller", { selectedSellerId: id }),
-  job: (id) => setView("jobs", { selectedJobId: id }),
+  job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null }),
+  "campus-job": (id) => setView("jobs", { selectedCampusJobId: id, selectedJobId: null }),
   housing: (id) => setView("housing", { selectedHousingId: id }),
   agent: (id) => setView("housing", { selectedAgentId: id }),
   apartment: (id) => setView("housing", { selectedApartmentId: id }),
@@ -450,7 +446,8 @@ const DEEP_LINKS = {
 
 function openDeepLink() {
   const [, kind, id] = location.hash.match(/^#\/([\w-]+)\/([\w-]+)$/) || [];
-  if (!DEEP_LINKS[kind]) return;
+  /* Signed-out visitors keep the link. It opens after they sign in and the page reloads. */
+  if (!DEEP_LINKS[kind] || !isSignedIn()) return;
   history.replaceState(null, "", location.pathname);
   run(DEEP_LINKS[kind], id);
 }
@@ -478,6 +475,7 @@ if (!IS_SELLER) {
   /* Ctrl or ⌘ K jumps to search. */
   document.addEventListener("keydown", (event) => {
     if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+    if (!isSignedIn()) return;
     event.preventDefault();
     if (!document.querySelector("#browse-search-input")) navigate("search");
     document.querySelector("#browse-search-input").focus();

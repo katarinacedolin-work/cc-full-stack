@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#3157ff" />
-    <title>Campus Connect — Prototype</title>
+    <title>Campus Connect</title>
     <link rel="stylesheet" href="shared/base.css" />
     <link rel="stylesheet" href="auth/auth.css" />
     <link rel="stylesheet" href="buyer/buyer.css" />
@@ -23,8 +23,8 @@
         <div class="header-navs">
           <nav class="desktop-nav" aria-label="Primary navigation">
             <button class="nav-link" data-view="home">Home</button>
-            <button class="nav-link" data-view="book">Book</button>
-            <button class="nav-link" data-view="shop">Shop</button>
+            <button class="nav-link" data-view="book">Services</button>
+            <button class="nav-link" data-view="shop">Products</button>
             <button class="nav-link" data-view="jobs">Job Board</button>
             <button class="nav-link" data-view="housing">Housing</button>
             <button class="nav-link" data-view="tickets">Tickets</button>
@@ -32,9 +32,6 @@
         </div>
 
         <div class="header-actions">
-          <button type="button" class="mode-switch" data-action="switch-mode" aria-label="Switch to selling">
-            <span class="icon" data-icon="repeat" aria-hidden="true"></span><span class="mode-switch-label">Switch to selling</span>
-          </button>
           <div class="header-popover-anchor">
             <button type="button" class="icon-button notifications-nav-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notification-popover">
               <span class="icon" data-icon="bell" aria-hidden="true"></span><span class="header-badge notification-badge" hidden></span>
@@ -52,8 +49,8 @@
 
       <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
         <button class="mobile-nav-link" data-view="home"><span class="icon" data-icon="home" aria-hidden="true"></span><span>Home</span></button>
-        <button class="mobile-nav-link" data-view="book"><span class="icon" data-icon="calendar" aria-hidden="true"></span><span>Book</span></button>
-        <button class="mobile-nav-link" data-view="shop"><span class="icon" data-icon="bag" aria-hidden="true"></span><span>Shop</span></button>
+        <button class="mobile-nav-link" data-view="book"><span class="icon" data-icon="calendar" aria-hidden="true"></span><span>Services</span></button>
+        <button class="mobile-nav-link" data-view="shop"><span class="icon" data-icon="bag" aria-hidden="true"></span><span>Products</span></button>
         <button class="mobile-nav-link" data-view="jobs"><span class="icon" data-icon="briefcase" aria-hidden="true"></span><span>Jobs</span></button>
         <button class="mobile-nav-link" data-view="housing"><span class="icon" data-icon="bed" aria-hidden="true"></span><span>Housing</span></button>
         <button class="mobile-nav-link" data-view="tickets"><span class="icon" data-icon="ticket" aria-hidden="true"></span><span>Tickets</span></button>
@@ -65,7 +62,6 @@
     <script src="shared/icons.js"></script>
     <script src="shared/utils.js"></script>
     <script src="shared/photos.js"></script>
-    <script src="shared/mock-data.js"></script>
     <script src="shared/api.js"></script>
     <script src="shared/stripe.js"></script>
     <script src="shared/store.js"></script>

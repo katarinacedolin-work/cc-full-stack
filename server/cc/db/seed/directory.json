@@ -35,75 +35,1210 @@
       "description": "Free headshots for current SDSU students at The Backdoor Studio. Walk-ins are welcome, and an appointment is recommended.",
       "website": "https://as.sdsu.edu/careeradvantage/",
       "websiteLabel": "Visit website"
+    },
+    {
+      "id": "writing-center",
+      "category": "Learn",
+      "title": "Writing Center",
+      "provider": "Love Library Room 1103",
+      "accent": "lilac",
+      "emoji": "✍️",
+      "hours": "By appointment · free",
+      "description": "Free one-to-one tutoring for any writing project, at any stage. Book a session online.",
+      "website": "https://writingcenter.sdsu.edu/",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "supplemental-instruction",
+      "category": "Learn",
+      "title": "Supplemental Instruction",
+      "provider": "Undergraduate Studies",
+      "accent": "butter",
+      "emoji": "🧑‍🏫",
+      "hours": "Drop in · no sign-up",
+      "description": "Free peer-led study sessions for historically tough courses. Check the SI calendar and walk in.",
+      "website": "https://undergraduate-studies.sdsu.edu/supplemental-instruction",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "career-services",
+      "category": "Help",
+      "title": "Career Services",
+      "provider": "Student Services East 1200",
+      "accent": "coral",
+      "emoji": "💼",
+      "hours": "Mon–Fri · drop-ins and appointments",
+      "description": "Resume reviews, major and career planning, interview prep, and internship search help for SDSU students.",
+      "website": "https://career.sdsu.edu/students/career-counseling",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "as-food-pantry",
+      "category": "Help",
+      "title": "A.S. Food Pantry",
+      "provider": "Aztec Student Union, 2nd floor",
+      "accent": "mint",
+      "emoji": "🛒",
+      "hours": "Mon · Wed · Thu",
+      "description": "Free food for any SDSU student with a Red ID. No proof of need required.",
+      "website": "https://as.sdsu.edu/foodinsecurity/foodpantry/",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "basic-needs",
+      "category": "Help",
+      "title": "Basic Needs Center",
+      "provider": "Calpulli Center, 3rd floor",
+      "accent": "sky",
+      "emoji": "🏠",
+      "hours": "Mon–Fri · 8:00 AM–4:30 PM",
+      "description": "Help with food, housing, CalFresh, book relief, and other basic needs. Open to all students.",
+      "website": "https://basicneeds.sdsu.edu/",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "counseling-services",
+      "category": "Help",
+      "title": "Counseling & Psychological Services",
+      "provider": "Calpulli Center, 4th floor",
+      "accent": "lilac",
+      "emoji": "💬",
+      "hours": "Mon–Fri · 8:00 AM–4:30 PM",
+      "description": "Confidential counseling, crisis support, and mental health resources for enrolled SDSU students.",
+      "website": "https://sacd.sdsu.edu/cps",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "student-health",
+      "category": "Help",
+      "title": "Student Health Services",
+      "provider": "Calpulli Center",
+      "accent": "butter",
+      "emoji": "🩺",
+      "hours": "Mon–Fri · call to schedule",
+      "description": "No-cost and low-cost medical care for enrolled students, including appointments, immunizations, and nurse advice.",
+      "website": "https://sacd.sdsu.edu/student-health-services",
+      "websiteLabel": "Visit website"
     }
   ],
   "apartments": [
     {
-      "id": "apt-plaza",
-      "title": "South Campus Plaza",
-      "kicker": "On campus",
-      "meta": "Trolley stop downstairs · Gym",
-      "price": "From $1,650/mo",
+      "id": "apt-paseo-place",
+      "title": "Paseo Place",
+      "kicker": "5665 Lindo Paseo · 92115",
+      "meta": "2, 3, 4 & 6 bedroom floor plans",
+      "price": "From $899–$1,899/mo",
       "accent": "sky",
       "emoji": "🏢",
-      "summary": "Studios and shared units on the south edge of campus, with a market and the trolley at the door.",
-      "facts": [["Where", "South Campus Plaza"], ["Walk", "On campus"], ["Homes", "Studios and shares"]]
+      "summary": "Student living a short walk from campus, with fully furnished units and 2, 3, 4, and 6 bedroom options. One listing shows $1,169–$1,899; another lists $899–$1,899.",
+      "facts": [
+        [
+          "Where",
+          "5665 Lindo Paseo, 92115"
+        ],
+        [
+          "Walk",
+          "Under 5 minutes to SDSU"
+        ],
+        [
+          "Homes",
+          "2–6 bedrooms, furnished"
+        ]
+      ]
     },
     {
-      "id": "apt-blvd",
-      "title": "BLVD63",
-      "kicker": "College Area",
-      "meta": "El Cajon Blvd · Short walk",
-      "price": "From $1,400/mo",
+      "id": "apt-stateside",
+      "title": "Stateside",
+      "kicker": "6151 Montezuma Rd · 92115",
+      "meta": "2, 3 & 4 bedroom floor plans",
+      "price": "About $800–$2,055/mo",
       "accent": "butter",
-      "emoji": "🌆",
-      "summary": "A College Area building a short walk up the hill, with studios and a few larger floor plans.",
-      "facts": [["Where", "El Cajon Boulevard"], ["Walk", "About 12 minutes"], ["Homes", "Studios and one-bedrooms"]]
+      "emoji": "🏅",
+      "summary": "A student community awarded Best New Boutique Development for 2024 by Student Housing Business. Furnished 2 to 4 bedroom homes near campus.",
+      "facts": [
+        [
+          "Where",
+          "6151 Montezuma Rd, 92115"
+        ],
+        [
+          "Beds",
+          "2–4 bedrooms"
+        ],
+        [
+          "Homes",
+          "Furnished student living"
+        ]
+      ]
     },
     {
-      "id": "apt-granada",
-      "title": "The Granada",
-      "kicker": "Montezuma Road",
-      "meta": "Across from campus",
-      "price": "From $1,500/mo",
+      "id": "apt-6nineteen",
+      "title": "6Nineteen",
+      "kicker": "Montezuma Rd · 92115",
+      "meta": "Private rooms in 8-bed suites",
+      "price": "From about $1,399/mo",
       "accent": "mint",
-      "emoji": "🌿",
-      "summary": "Apartments across Montezuma from campus. A crosswalk and you are on the edge of school.",
-      "facts": [["Where", "Montezuma Road"], ["Walk", "About 8 minutes"], ["Homes", "Studios and one-bedrooms"]]
+      "emoji": "🌆",
+      "summary": "A newer student complex on Montezuma. One listing shows private rooms in an 8-bed suite from about $1,399 a month—check current availability.",
+      "facts": [
+        [
+          "Where",
+          "Montezuma Rd, 92115"
+        ],
+        [
+          "Homes",
+          "Private rooms in 8-bed suites"
+        ],
+        [
+          "Note",
+          "Confirm current availability"
+        ]
+      ]
     },
     {
-      "id": "apt-towers",
-      "title": "University Towers",
-      "kicker": "55th Street",
-      "meta": "Walk to class · Furnished options",
-      "price": "From $1,200/mo",
+      "id": "apt-iconic-alvarado",
+      "title": "Iconic on Alvarado",
+      "kicker": "6625 Alvarado Rd · 92120",
+      "meta": "Studio, 2 & 4 bedroom floor plans",
+      "price": "About $1,345–$1,995/mo",
       "accent": "lilac",
-      "emoji": "🗼",
-      "summary": "A tall student building with furnished rooms and shares, close enough to walk between classes.",
-      "facts": [["Where", "55th Street"], ["Walk", "About 10 minutes"], ["Homes", "Furnished shares and privates"]]
+      "emoji": "🚇",
+      "summary": "Alvarado Station is about a 2-minute walk away. Pet friendly with on-site parking; pricing varies by source around $1,345 to $1,995.",
+      "facts": [
+        [
+          "Where",
+          "6625 Alvarado Rd, 92120"
+        ],
+        [
+          "Transit",
+          "2 minutes to Alvarado Station"
+        ],
+        [
+          "Extras",
+          "Pet friendly · On-site parking"
+        ]
+      ]
     },
     {
-      "id": "apt-unscripted",
-      "title": "Unscripted",
-      "kicker": "College Area",
-      "meta": "Furnished studios",
-      "price": "From $1,550/mo",
+      "id": "apt-rive-blvd63",
+      "title": "The Rive",
+      "kicker": "BLVD63 · 6345 El Cajon Blvd · 92115",
+      "meta": "1, 2, 3 & 4 bedroom floor plans",
+      "price": "About $815–$1,630/mo",
       "accent": "coral",
-      "emoji": "✨",
-      "summary": "Furnished studios near campus for a student who wants their own door and a short commute.",
-      "facts": [["Where", "College Area"], ["Walk", "About 15 minutes"], ["Homes", "Furnished studios"]]
-    },
-    {
-      "id": "apt-fiftysix",
-      "title": "Fifty Six East",
-      "kicker": "56th Street",
-      "meta": "Walk or a short bus",
-      "price": "From $1,350/mo",
-      "accent": "sky",
-      "emoji": "🏠",
-      "summary": "Apartments just east of campus. Walk it on a nice day, or catch the bus along the hill.",
-      "facts": [["Where", "56th Street"], ["Walk", "About 15 minutes"], ["Homes", "Studios and one-bedrooms"]]
+      "emoji": "🏊",
+      "summary": "Fully furnished with in-unit washer and dryer, a shuttle to SDSU, and two pools. Some listings say utilities are included—confirm when you tour. One source shows a wider price range.",
+      "facts": [
+        [
+          "Where",
+          "6345 El Cajon Blvd, 92115"
+        ],
+        [
+          "Homes",
+          "Fully furnished · In-unit W/D"
+        ],
+        [
+          "Extras",
+          "SDSU shuttle · 2 pools"
+        ]
+      ]
     }
   ],
-  "agents": []
+  "agents": [],
+  "campusJobs": [
+    {
+      "id": "aztec-shops-107655468053",
+      "title": "Snapdragon Stadium Barback",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.81/hr",
+      "accent": "coral",
+      "emoji": "🍸",
+      "summary": "Stock inventory, deliver beverages, cut garnishes, and support bar service at Snapdragon Stadium.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107655468053&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Premium"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.81/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107517363828",
+      "title": "Snapdragon Stadium Lead Dishwasher",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$20.71/hr",
+      "accent": "coral",
+      "emoji": "🍽️",
+      "summary": "Supervise dishwashers and keep back-of-house dishwashing running during stadium events.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107517363828&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$20.71/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-admin-office",
+      "title": "Administrative Office",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "coral",
+      "emoji": "📚",
+      "summary": "Supporting Library Administration with clerical and office work.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107701449025",
+      "title": "Snapdragon Stadium Concessions Supervisor",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$24.00/hr",
+      "accent": "butter",
+      "emoji": "🍿",
+      "summary": "Help manage multiple concession stands before and during Snapdragon Stadium events.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107701449025&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Concessions"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$24.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107619125091",
+      "title": "Snapdragon Stadium Club Supervisor",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$24.00/hr",
+      "accent": "sky",
+      "emoji": "🥂",
+      "summary": "Manage day-to-day operations for a premium club at Snapdragon Stadium.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107619125091&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Premium"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$24.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107700153165",
+      "title": "Campus Stores Clothing Sales Associate",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "lilac",
+      "emoji": "🧥",
+      "summary": "Help customers with clothing and campus gear at Campus Stores.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700153165&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-build-it",
+      "title": "Build IT",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "butter",
+      "emoji": "📚",
+      "summary": "Student work with build IT in the University Library.",
+      "website": "https://buildit.sdsu.edu/",
+      "websiteLabel": "Visit build IT",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107700157346",
+      "title": "Campus Stores Cashier Sales Associate",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "coral",
+      "emoji": "🧾",
+      "summary": "Ring up sales and keep checkout friendly and efficient at Campus Stores.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700157346&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107700162101",
+      "title": "Campus Stores Supplies Sales Associate",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "butter",
+      "emoji": "✏️",
+      "summary": "Help students find school supplies and general merchandise at Campus Stores.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700162101&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-info-desk",
+      "title": "Info Desk",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "sky",
+      "emoji": "📚",
+      "summary": "Check out materials, answer questions about policies, accounts, and the library, help with printing, and manage study rooms and facilities tasks.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107700166218",
+      "title": "Campus Stores Distribution Clerk",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "sky",
+      "emoji": "📦",
+      "summary": "Check in books and general merchandise for Campus Stores receiving.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700166218&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Warehouse / Receiving"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107700169520",
+      "title": "Campus Stores Merchandise Clerk",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "mint",
+      "emoji": "🏷️",
+      "summary": "Stock merchandise on the sales floor and at Campus Stores satellite spots.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700169520&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107700255484",
+      "title": "Campus Stores Web Store Sales Associate",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "lilac",
+      "emoji": "💻",
+      "summary": "Process customer orders from Shopaztecs as part of the Campus Stores web team.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700255484&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-resource-sharing",
+      "title": "Collection Development & Resource Sharing",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "mint",
+      "emoji": "📚",
+      "summary": "Search, scan, ship, and receive materials to and from other libraries.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107700259850",
+      "title": "Campus Stores Book Info Sales Associate",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "coral",
+      "emoji": "📚",
+      "summary": "Help students with textbook questions and Book Information at Campus Stores.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107700259850&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Campus Stores / Bookstore"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107555477409",
+      "title": "Real Estate & Business Development Assistant",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "butter",
+      "emoji": "🏢",
+      "summary": "Support Aztec Shops real estate and business development staff with day-to-day work.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107555477409&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Real Estate & Business Development"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-content-organization",
+      "title": "Content Organization and Management",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "lilac",
+      "emoji": "📚",
+      "summary": "Behind-the-scenes library work. This unit keeps access to electronic holdings and manages parts of the catalog records.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107687804982",
+      "title": "Snapdragon Stadium Lead Cook",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$21.75/hr",
+      "accent": "sky",
+      "emoji": "🔥",
+      "summary": "Cook from recipes for dining, retail, and catering venues and help supervise kitchen staff.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107687804982&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$21.75/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107688177433",
+      "title": "Snapdragon Stadium Kitchen Supervisor",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$26.00/hr",
+      "accent": "mint",
+      "emoji": "📋",
+      "summary": "Oversee daily kitchen operations across multiple Snapdragon Stadium culinary areas.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107688177433&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$26.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107689724047",
+      "title": "Snapdragon Stadium Prep Cook",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$19.85/hr",
+      "accent": "lilac",
+      "emoji": "🥗",
+      "summary": "Prep and assemble cold food for dining, retail, and catering venues at the stadium.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107689724047&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$19.85/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-digital-humanities",
+      "title": "Digital Humanities Center",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "coral",
+      "emoji": "📚",
+      "summary": "Student work in the Digital Humanities Center.",
+      "website": "https://library.sdsu.edu/digital-humanities-center",
+      "websiteLabel": "Visit the center",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107689844839",
+      "title": "Snapdragon Stadium Line Cook",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$20.75/hr",
+      "accent": "coral",
+      "emoji": "🥘",
+      "summary": "Cook to recipe on the line for Snapdragon Stadium food service.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107689844839&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$20.75/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107458540842",
+      "title": "Aztec Market Food Service Associate, Plaza del Sol",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.00/hr",
+      "accent": "butter",
+      "emoji": "🛒",
+      "summary": "Provide friendly food-service help at Aztec Market in Plaza del Sol.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107458540842&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Convenience Stores / Markets"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ],
+        [
+          "Pay",
+          "$18.00/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-imperial-valley",
+      "title": "Imperial Valley Library IDT",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "butter",
+      "emoji": "📚",
+      "summary": "Student work at SDSU’s satellite campus library in Imperial Valley, with Information and Digital Technologies.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Imperial Valley Campus"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107677461981",
+      "title": "Snapdragon Stadium Dishwasher",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$19.71/hr",
+      "accent": "sky",
+      "emoji": "🫧",
+      "summary": "Keep dish and bus stations clean during Snapdragon Stadium events.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107677461981&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Culinary"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$19.71/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107674371111",
+      "title": "Snapdragon Stadium Concessions Cashier",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$19.71/hr",
+      "accent": "lilac",
+      "emoji": "💵",
+      "summary": "Take payments and keep service moving in a fast-paced stadium concessions stand.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107674371111&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Concessions"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$19.71/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107674703687",
+      "title": "Accounting Student Assistant",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$18.50/hr",
+      "accent": "coral",
+      "emoji": "📊",
+      "summary": "Help Financial Services with account reconciliations and other accounting support.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107674703687&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Financial Services / Payroll"
+        ],
+        [
+          "Where",
+          "5500 Campanile Drive, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ],
+        [
+          "Pay",
+          "$18.50/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-research-outreach",
+      "title": "Research, Instruction, & Outreach",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "sky",
+      "emoji": "📚",
+      "summary": "Staff the main information desk and research help, in person and in the library’s live chat.",
+      "website": "https://library.sdsu.edu/",
+      "websiteLabel": "Visit Love Library",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    },
+    {
+      "id": "aztec-shops-107674747751",
+      "title": "Snapdragon Stadium Concessions Stand Lead",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$20.21/hr",
+      "accent": "butter",
+      "emoji": "🎯",
+      "summary": "Run an assigned concessions stand from open to close during stadium events.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107674747751&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Concessions"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$20.21/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "aztec-shops-107655357491",
+      "title": "Snapdragon Stadium Bartender",
+      "kicker": "On-site",
+      "meta": "Aztec Shops",
+      "price": "$17.75/hr",
+      "accent": "sky",
+      "emoji": "🍹",
+      "summary": "Serve guests and keep bar operations running in Snapdragon Stadium premium areas.",
+      "website": "https://cta.cadienttalent.com/index.jsp?POSTING_ID=107655357491&locale=en_US&SEQ=jobDetails&applicationName=AztecShopsLtdKTMDReqExt",
+      "websiteLabel": "Apply on Aztec Shops",
+      "facts": [
+        [
+          "Employer",
+          "Aztec Shops"
+        ],
+        [
+          "Department",
+          "Snapdragon Stadium Premium"
+        ],
+        [
+          "Where",
+          "2101 Stadium Way, San Diego, CA"
+        ],
+        [
+          "Schedule",
+          "Seasonal part time"
+        ],
+        [
+          "Pay",
+          "$17.75/hr"
+        ]
+      ],
+      "logo": "photos/employers/aztec-shops.png"
+    },
+    {
+      "id": "love-library-scua",
+      "title": "Special Collections & University Archives",
+      "kicker": "On-site",
+      "meta": "Love Library",
+      "accent": "mint",
+      "emoji": "📚",
+      "summary": "Student work in Special Collections & University Archives.",
+      "website": "https://library.sdsu.edu/scua",
+      "websiteLabel": "Visit the archives",
+      "facts": [
+        [
+          "Employer",
+          "Love Library"
+        ],
+        [
+          "Where",
+          "Love Library"
+        ],
+        [
+          "Schedule",
+          "Part time"
+        ]
+      ]
+    }
+  ]
 }

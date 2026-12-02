@@ -32,6 +32,7 @@ Object.assign(VIEWS, {
         <button class="primary-button" type="submit">Sign in</button>
       </form>
       <div class="auth-divider">or</div>
+      ${state.devLogin ? `<button type="button" class="ghost-button" data-action="dev-login">Sign in as the test student</button>` : ""}
       <button type="button" class="ghost-button" data-action="google-sign-in">Continue with Google</button>`,
       {
         links: `<button type="button" class="text-button" data-view="sign-up">Create an account</button>
@@ -104,6 +105,17 @@ Object.assign(VIEWS, {
 });
 
 Object.assign(ACTIONS, {
+  "dev-login": async () => {
+    sessionStorage.removeItem("campus-connect-skip-dev-login");
+    state.authError = "";
+    try {
+      await api.devLogin();
+      location.reload();
+    } catch (error) {
+      state.authError = error.message;
+      render();
+    }
+  },
   "google-sign-in": () => {
     const returnTo = IS_SELLER ? "/sell" : "/";
     location.href = `/api/auth/google?${new URLSearchParams({
@@ -239,8 +251,20 @@ function openAuthDeepLink() {
 
 /**
  * Picks the right screen after loading the session. Returns true when the rest of the app
- * should not load mock catalog data yet.
+ * should not load catalog data yet.
  */
+/** The development server answers; a production server has no such route. */
+async function devLoginAvailable() {
+  try {
+    const response = await fetch("/api/cc/dev-login", { credentials: "same-origin" });
+    if (!response.ok) return false;
+    const payload = await response.json();
+    return Boolean(payload.available);
+  } catch {
+    return false;
+  }
+}
+
 async function gateAuth() {
   const authError = new URLSearchParams(location.search).get("authError");
   if (authError === "not-configured") {
@@ -257,6 +281,17 @@ async function gateAuth() {
 
   const session = data.session || {};
   if (!session.userId) {
+    state.devLogin = await devLoginAvailable();
+    // The empty test student signs in on its own. Signing out keeps the form on screen.
+    if (state.devLogin && !sessionStorage.getItem("campus-connect-skip-dev-login")) {
+      try {
+        await api.devLogin();
+        location.reload();
+        return true;
+      } catch (error) {
+        state.authError = error.message;
+      }
+    }
     setView("sign-in");
     return true;
   }
