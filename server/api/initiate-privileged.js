@@ -62,7 +62,8 @@ module.exports = (req, res) => {
   }
   const transitionName = bodyParams.transition;
   // Share one cookie token store so a refresh during listings.show is reused for exchangeToken.
-  const tokenStore = createCookieTokenStore(req, res);
+  // Reuse the store from requireCampusVerified if present, so its token refresh is not lost.
+  const tokenStore = req.cookieTokenStore || createCookieTokenStore(req, res);
   const sdk = getSdk(req, res, tokenStore);
   let lineItems = null;
   let metadataMaybe = {};
