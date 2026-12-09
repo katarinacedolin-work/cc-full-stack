@@ -3,7 +3,7 @@
  */
 
 const sharetribeSdk = require('sharetribe-flex-sdk');
-const { getSdk, typeHandlers } = require('../../api-util/sdk');
+const { getSdk, createCookieTokenStore, typeHandlers } = require('../../api-util/sdk');
 const {
   clearPendingSignupCookieOptions,
   clearPendingSignupTokenCookieOptions,
@@ -48,13 +48,17 @@ const sharetribeMessage = (error, fallback) => {
 
 /**
  * Loads the signed-in user, or null.
+ * Pass the same `sdk` used for login/signup in this request so the cookie token store still
+ * holds the access token (a second getSdk would only see req.cookies and wipe the session).
+ *
  * @param {Object} req
  * @param {Object} res
+ * @param {Object} [sdk] Marketplace SDK already bound to this request's token store
  */
-const loadCurrentUser = async (req, res) => {
-  const sdk = getSdk(req, res);
+const loadCurrentUser = async (req, res, sdk = null) => {
+  const client = sdk || getSdk(req, res);
   try {
-    const response = await sdk.currentUser.show();
+    const response = await client.currentUser.show();
     return response.data.data;
   } catch (e) {
     if (e.status === 403 || e.status === 401) {
@@ -137,7 +141,8 @@ exports.signup = async (req, res) => {
     throw httpError(400, 'terms-required', 'Agree to the Terms and Privacy Policy to continue.');
   }
 
-  const sdk = getSdk(req, res);
+  const tokenStore = createCookieTokenStore(req, res);
+  const sdk = getSdk(req, res, tokenStore);
   try {
     await sdk.currentUser.create({
       email: normalized,
@@ -158,7 +163,7 @@ exports.signup = async (req, res) => {
     );
   }
 
-  const user = await loadCurrentUser(req, res);
+  const user = await loadCurrentUser(req, res, sdk);
   res.status(201).json({ session: toSession(user) });
 };
 
@@ -178,14 +183,15 @@ exports.login = async (req, res) => {
     throw httpError(400, 'credentials-required', 'Enter your email and password.');
   }
 
-  const sdk = getSdk(req, res);
+  const tokenStore = createCookieTokenStore(req, res);
+  const sdk = getSdk(req, res, tokenStore);
   try {
     await sdk.login({ username: email, password });
   } catch (e) {
     throw httpError(401, 'login-failed', 'That email or password is not right.');
   }
 
-  const user = await loadCurrentUser(req, res);
+  const user = await loadCurrentUser(req, res, sdk);
   res.json({ session: toSession(user) });
 };
 
@@ -223,7 +229,8 @@ exports.devLogin = async (req, res) => {
     throw httpError(404, 'not-found', 'That address does not exist.');
   }
   const { email, password } = devLoginCredentials();
-  const sdk = getSdk(req, res);
+  const tokenStore = createCookieTokenStore(req, res);
+  const sdk = getSdk(req, res, tokenStore);
   try {
     await sdk.login({ username: email, password });
   } catch (e) {
@@ -234,7 +241,7 @@ exports.devLogin = async (req, res) => {
     );
   }
 
-  const user = await loadCurrentUser(req, res);
+  const user = await loadCurrentUser(req, res, sdk);
   res.json({ session: toSession(user) });
 };
 
@@ -455,6 +462,6 @@ exports.signupWithGoogle = async (req, res) => {
     .clearCookie('st-authinfo', clearPendingSignupCookieOptions())
     .clearCookie('st-idp-token', clearPendingSignupTokenCookieOptions());
 
-  const user = await loadCurrentUser(req, res);
+  const user = await loadCurrentUser(req, res, sdk);
   res.status(201).json({ session: toSession(user) });
 };

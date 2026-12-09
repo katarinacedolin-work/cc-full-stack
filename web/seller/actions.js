@@ -91,6 +91,36 @@ function openStoreEditor(id) {
   setView("seller-store-edit");
 }
 
+/**
+ * Creates a Stripe Connect account if needed, then sends the seller to Stripe-hosted onboarding.
+ * Return URLs land on /sell?payouts=return|refresh (handled on app:ready).
+ */
+async function connectSellerPayouts() {
+  if (!state.config) {
+    state.config = await api.getConfig().catch(() => ({}));
+  }
+  const publishableKey = state.config?.stripePublishableKey;
+  if (!publishableKey) {
+    throw new Error("Add REACT_APP_STRIPE_PUBLISHABLE_KEY to connect payouts.");
+  }
+
+  await load("payouts");
+  const payouts = data.payouts || {};
+  const successURL = `${location.origin}/sell?payouts=return`;
+  const failureURL = `${location.origin}/sell?payouts=refresh`;
+
+  if (!payouts.stripeConnected) {
+    showToast("Connecting Stripe…");
+    const token = await createConnectAccountToken(publishableKey, { country: "US" });
+    await api.createPayoutAccount(token);
+    await load("payouts");
+  }
+
+  const linkType = data.payouts?.onboardingComplete ? "account_update" : "account_onboarding";
+  const url = await api.createPayoutAccountLink({ successURL, failureURL, type: linkType });
+  location.href = url;
+}
+
 function openSellerOrder(id) {
   closeModal();
   state.seller.selectedOrderId = id;
@@ -227,6 +257,13 @@ Object.assign(ACTIONS, {
     if (!listing) return;
     const status = listingStatus(listing);
     const next = status === "active" ? "paused" : "active";
+    if (next === "active" && !data.payouts?.onboardingComplete) {
+      await load("payouts");
+      if (!data.payouts?.onboardingComplete) {
+        setView("seller-payouts");
+        throw new Error("Connect Stripe and finish payout setup before publishing a listing.");
+      }
+    }
     await api.updateListing(listing.id, { status: next });
     await refresh("listings");
     showToast(next === "active" ? `${listing.title} is live for buyers.` : `${listing.title} is paused and hidden from buyers.`);
@@ -416,9 +453,8 @@ Object.assign(ACTIONS, {
   "seller-withdraw": () => {
     throw new Error("Payouts go to your Stripe account on a schedule. There is no manual withdraw.");
   },
-  "seller-change-method": () => {
-    throw new Error("Connect or update payouts through Stripe Connect.");
-  },
+  "seller-change-method": () => connectSellerPayouts(),
+  "seller-connect-payouts": () => connectSellerPayouts(),
 
   "seller-set-range": sellerUpdate((target) => ({ analyticsRange: Number(target.dataset.range) }))
 });
@@ -427,24 +463,32 @@ Object.assign(ACTIONS, {
 
 Object.assign(FORMS, {
   "publish-listing": async (fields, form) => {
+    const asDraft = fields.intent === "draft";
+    if (!asDraft && !data.payouts?.onboardingComplete) {
+      await load("payouts");
+      if (!data.payouts?.onboardingComplete) {
+        setView("seller-payouts");
+        throw new Error("Connect Stripe and finish payout setup before publishing a listing.");
+      }
+    }
     const listing = await api.createListing({
       ...fields,
       kind: state.sellKind,
       merchandiseType: state.sellMerchandiseType,
-      draft: fields.intent === "draft"
+      draft: asDraft
     });
     await load("listings");
     state.sellKind = null;
     state.sellMerchandiseType = null;
-    if (listing.kind === "service" && fields.intent !== "draft") {
+    if (listing.kind === "service" && !asDraft) {
       openListingEditor(listing.id);
       showToast("Your service is live. Weekly hours control when buyers can book.");
       return;
     }
     if (listing.kind === "ticket") await load("door");
-    state.seller.listingsTab = fields.intent === "draft" ? "draft" : "all";
+    state.seller.listingsTab = asDraft ? "draft" : "all";
     setView("seller-listings");
-    showToast(fields.intent === "draft" ? "Saved as a draft. Only you can see it." : `${listing.title} is live.`);
+    showToast(asDraft ? "Saved as a draft. Only you can see it." : `${listing.title} is live.`);
   },
 
   "seller-save-listing": async () => {
@@ -536,6 +580,8 @@ Object.assign(FORMS, {
     throw new Error("Payouts go to your Stripe account on a schedule. There is no manual withdraw.");
   },
 
+  "seller-payout-method": async () => connectSellerPayouts(),
+
   "seller-announcement": async (fields) => {
     const store = myStore();
     if (!store) return;
@@ -545,9 +591,6 @@ Object.assign(FORMS, {
     showToast(`Posted to ${store.name}.`);
   },
 
-  "seller-payout-method": async () => {
-    throw new Error("Connect or update payouts through Stripe Connect.");
-  }
 });
 
 /* ---------- Notifications ---------- */
@@ -584,6 +627,27 @@ const SELLER_LIVE_VIEWS = ["seller-dashboard", "seller-inbox", "seller-notificat
 
 if (IS_SELLER) {
   let lastView = null;
+
+  /* Stripe Connect returns here after hosted onboarding. */
+  document.addEventListener("app:ready", () => {
+    const params = new URLSearchParams(location.search);
+    const payoutsReturn = params.get("payouts");
+    if (!payoutsReturn) return;
+    history.replaceState({}, "", "/sell");
+    run(async () => {
+      await load("payouts");
+      setView("seller-payouts");
+      if (payoutsReturn === "return") {
+        showToast(
+          data.payouts?.onboardingComplete
+            ? "Stripe payouts are ready."
+            : "Stripe saved. Finish any remaining steps if status still says Setup."
+        );
+      } else {
+        showToast("Stripe setup was interrupted. You can try again.", "error");
+      }
+    });
+  });
 
   /* A new order, a message from a buyer, or a notification. */
   api.subscribe((event) => run(async () => {

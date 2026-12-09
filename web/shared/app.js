@@ -36,7 +36,7 @@ function sellerHubLocked() {
 }
 
 function sellerLockedView() {
-  return `<div class="seller-page"><div class="empty-state seller-locked-state"><div class="empty-shape">${icon("shield", 26)}</div><h1>You don't have access to this page.</h1><p class="muted">Seller Hub is for students who sell on Campus Connect.</p><button type="button" class="text-button" data-action="open-help">Get help</button></div></div>`;
+  return `<div class="seller-page"><div class="empty-state seller-locked-state"><div class="empty-shape">${icon("store", 26)}</div><h1>Create a store to open Seller Hub.</h1><p class="muted">Verified SDSU students can sell here. Your store unlocks listings, orders and payouts.</p><div class="access-locked-actions"><button type="button" class="primary-button" data-action="create-store">Create your store ${icon("arrow")}</button><button type="button" class="ghost-button" data-action="switch-mode">Browse as a buyer</button></div><button type="button" class="text-button" data-action="open-help" style="margin-top:12px">Get help</button></div></div>`;
 }
 
 function render() {
@@ -246,7 +246,14 @@ document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
   if (!isSignedIn() && target.dataset.action && !SIGNED_OUT_ACTIONS.includes(target.dataset.action)) return;
-  if (sellerHubLocked() && target.dataset.action !== "open-help" && target.dataset.action !== "close-modal" && target.dataset.action !== "switch-mode" && target.dataset.action !== "sign-out" && target.dataset.action !== "confirm-sign-out") return;
+  if (
+    sellerHubLocked() &&
+    !["open-help", "close-modal", "switch-mode", "sign-out", "confirm-sign-out", "create-store", "start-selling"].includes(
+      target.dataset.action
+    )
+  ) {
+    return;
+  }
   if (target.dataset.view) return navigate(target.dataset.view);
   const handler = ACTIONS[target.dataset.action];
   if (handler) runOnce(target, handler, target, event);

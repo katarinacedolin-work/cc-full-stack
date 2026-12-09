@@ -171,6 +171,21 @@ async function getPaymentIntentStatus(publishableKey, clientSecret) {
   return result.paymentIntent.status;
 }
 
+/**
+ * Creates a Stripe Connect account token for an individual seller (US by default).
+ * The token is posted to /api/cc/payouts/account; Sharetribe then creates the Custom account.
+ * @returns {Promise<string>} account token id (ct_…)
+ */
+async function createConnectAccountToken(publishableKey, { country = "US", accountType = "individual" } = {}) {
+  const stripe = await getStripe(publishableKey);
+  const result = await stripe.createToken("account", {
+    business_type: accountType,
+    tos_shown_and_accepted: true
+  });
+  if (result.error) throw new Error(result.error.message || "Could not start Stripe Connect.");
+  return { accountToken: result.token.id, country, accountType };
+}
+
 document.addEventListener("app:render", () => {
   if (state.view !== "checkout") {
     unmountCardElement();

@@ -734,7 +734,7 @@ function sellerProfileVerification() {
     { done: payoutsReady, setupOnly: true, title: "Payout account", body: payoutsReady ? `${escapeHtml(data.payouts.method)} confirmed for payouts.` : "Connect Stripe to receive payouts from completed orders." }
   ];
   return `<div class="settings-group"><h2>Verification</h2><p class="muted small">Badges show what was checked. They don't guarantee quality or university endorsement.</p>
-    <div class="verify-list">${rows.map((row) => `<div class="settings-row"><div class="verify-row"><span class="trust-icon ${row.done ? "" : "pending"}">${icon(row.done ? "verified" : "clock")}</span><div class="settings-row-copy"><strong>${row.title}</strong><p class="muted small">${row.body}</p></div></div>${row.done ? statusPill("active", "Verified") : statusPill("paused", "Not set up")}</div>`).join("")}</div></div>`;
+    <div class="verify-list">${rows.map((row) => `<div class="settings-row"><div class="verify-row"><span class="trust-icon ${row.done ? "" : "pending"}">${icon(row.done ? "verified" : "clock")}</span><div class="settings-row-copy"><strong>${row.title}</strong><p class="muted small">${row.body}</p></div></div>${row.done ? statusPill("active", "Verified") : `<button type="button" class="ghost-button" data-action="seller-connect-payouts">${data.payouts.stripeConnected ? "Finish setup" : "Connect Stripe"}</button>`}</div>`).join("")}</div></div>`;
 }
 
 function sellerAvailabilitySettings() {
@@ -785,7 +785,7 @@ function storeManageCard(store) {
 
 function sellerStoresView() {
   const store = myStore();
-  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">⌁</div><h3>No store on this profile.</h3><p class="muted">Listings, collections and policies all belong to that one store.</p></div>`;
+  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">⌁</div><h3>No store on this profile.</h3><p class="muted">Listings, collections and policies all belong to that one store.</p><button type="button" class="primary-button" data-action="create-store">Create your store ${icon("arrow")}</button></div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store, and every listing lives here." })}
     <div class="store-manage-grid store-manage-single">${storeManageCard(store)}</div>`;
 }
@@ -877,7 +877,7 @@ function sellerPayoutsView() {
     </div>
     <div class="analytics-grid">
       <section class="seller-card"><div class="seller-card-header"><div><h2>History</h2></div></div>${history.length ? `<div class="seller-table payouts-table"><div class="seller-table-head"><span>Date</span><span>Destination</span><span>Amount</span><span>Status</span></div>${history.map((payout) => `<div class="seller-row"><div class="cell" data-label="Date"><strong>${escapeHtml(longDate(payout.at))}</strong></div><div class="cell" data-label="To"><span class="muted small">${escapeHtml(payouts.method)}</span></div><div class="cell" data-label="Amount"><strong>${dollars(payout.amount)}</strong></div><div class="cell" data-label="Status">${statusPill(payout.status === "Paid" ? "completed" : "requested", payout.status)}</div></div>`).join("")}</div>` : `<div class="empty-state seller-empty"><div class="empty-shape">$</div><h3>No payouts yet.</h3><p class="muted">Completed orders show here after Stripe pays out.</p></div>`}</section>
-      <section class="seller-card"><div class="seller-card-header"><div><h2>Payout method</h2></div></div><div class="payout-method"><span class="trust-icon">${icon("wallet")}</span><div><strong>${escapeHtml(payouts.method || "Not connected")}</strong><span class="muted small">${escapeHtml(statusHint)}</span></div></div><div class="trust-note" style="margin-top:14px">There is no manual withdraw. Money goes to Stripe Connect after the buyer confirms pickup, a session ends, or a ticket is scanned. Keep every payment on Campus Connect.</div></section>
+      <section class="seller-card"><div class="seller-card-header"><div><h2>Payout method</h2></div></div><div class="payout-method"><span class="trust-icon">${icon("wallet")}</span><div><strong>${escapeHtml(payouts.method || "Not connected")}</strong><span class="muted small">${escapeHtml(statusHint)}</span></div></div>${payouts.onboardingComplete ? "" : `<div class="button-row" style="margin-top:14px"><button type="button" class="primary-button" data-action="seller-connect-payouts">${payouts.stripeConnected ? "Finish Stripe setup" : "Connect Stripe"} ${icon("arrow")}</button></div>`}<div class="trust-note" style="margin-top:14px">There is no manual withdraw. Money goes to Stripe Connect after the buyer confirms pickup, a session ends, or a ticket is scanned. Keep every payment on Campus Connect.</div></section>
     </div>`;
 }
 

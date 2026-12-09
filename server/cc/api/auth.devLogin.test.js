@@ -1,9 +1,10 @@
 jest.mock('../../api-util/sdk', () => ({
   getSdk: jest.fn(),
+  createCookieTokenStore: jest.fn(() => ({})),
   typeHandlers: [],
 }));
 
-const { getSdk } = require('../../api-util/sdk');
+const { getSdk, createCookieTokenStore } = require('../../api-util/sdk');
 const { devLogin, devLoginEnabled } = require('./auth');
 
 const mockRes = () => ({
@@ -26,6 +27,7 @@ describe('dev login', () => {
 
   beforeEach(() => {
     getSdk.mockReset();
+    createCookieTokenStore.mockClear();
     process.env.NODE_ENV = 'development';
     process.env.CC_DEV_LOGIN_EMAIL = ' Tester@SDSU.edu ';
     process.env.CC_DEV_LOGIN_PASSWORD = 'correct horse';

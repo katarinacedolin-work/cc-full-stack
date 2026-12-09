@@ -28,18 +28,30 @@ const ownListing = state => ({
   relationships: {},
 });
 
+const stripeReadyUser = {
+  id: new UUID('user-1'),
+  attributes: { state: 'active', email: 'maya@sdsu.edu', emailVerified: true },
+  relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' }, type: 'stripeAccount' } } },
+};
+
+const stripeReadyIncluded = [
+  {
+    id: { uuid: 'sa-1' },
+    type: 'stripeAccount',
+    attributes: {
+      stripeConnectedData: { charges_enabled: true, payouts_enabled: true },
+    },
+  },
+];
+
 const sdkFor = state => {
   const listing = ownListing(state);
   const show = jest.fn().mockResolvedValue({ data: { data: listing, included: [] } });
   const sdk = {
     currentUser: {
+      // include stripeAccount so publishDraft clears assertPayoutsReady
       show: jest.fn().mockResolvedValue({
-        data: {
-          data: {
-            id: new UUID('user-1'),
-            attributes: { state: 'active', email: 'maya@sdsu.edu', emailVerified: true },
-          },
-        },
+        data: { data: stripeReadyUser, included: stripeReadyIncluded },
       }),
     },
     ownListings: {

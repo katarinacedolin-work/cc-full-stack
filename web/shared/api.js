@@ -660,10 +660,30 @@ const api = (() => {
       }
     },
 
-    withdraw: () => fail("Payouts go to your Stripe account on a schedule. There is no manual withdraw."),
+    /** Creates the seller's Stripe Connect account from a client account token. */
+    createPayoutAccount: async ({ accountToken, country = "US" }) => {
+      if (!accountToken) fail("Stripe account token is missing.");
+      const { payouts } = await ccFetch("/payouts/account", {
+        method: "POST",
+        body: { accountToken, country }
+      });
+      return payouts;
+    },
 
-    updatePayoutMethod: () =>
-      fail("Connect or update payouts through Stripe Connect from the Payouts page.")
+    /**
+     * Opens a Stripe-hosted onboarding / update link.
+     * @returns {Promise<string>} Stripe account link URL
+     */
+    createPayoutAccountLink: async ({ successURL, failureURL, type = "account_onboarding" }) => {
+      const { url } = await ccFetch("/payouts/account-link", {
+        method: "POST",
+        body: { successURL, failureURL, type }
+      });
+      if (!url) fail("Stripe did not return a setup link.");
+      return url;
+    },
+
+    withdraw: () => fail("Payouts go to your Stripe account on a schedule. There is no manual withdraw.")
   };
 
   /* Every endpoint is async and copies what goes in and what comes out, the way a request would. */

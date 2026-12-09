@@ -22,7 +22,18 @@ const user = {
       publicData: { stores: [{ id: 'my-store', name: 'Mine' }] },
     },
   },
+  relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' }, type: 'stripeAccount' } } },
 };
+
+const stripeIncluded = [
+  {
+    id: { uuid: 'sa-1' },
+    type: 'stripeAccount',
+    attributes: {
+      stripeConnectedData: { charges_enabled: true, payouts_enabled: true },
+    },
+  },
+];
 
 const ownListing = storeId => ({
   id: { uuid: 'listing-1' },
@@ -48,7 +59,7 @@ const sdkFor = listing => {
   const show = jest.fn().mockResolvedValue({ data: { data: listing, included: [] } });
   getSdk.mockReturnValue({
     currentUser: {
-      show: jest.fn().mockResolvedValue({ data: { data: user } }),
+      show: jest.fn().mockResolvedValue({ data: { data: user, included: stripeIncluded } }),
     },
     ownListings: {
       createDraft,

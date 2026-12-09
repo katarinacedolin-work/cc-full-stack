@@ -7,6 +7,7 @@ const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
 const { ownedStoreId, storeIdsOf } = require('./stores');
+const { assertPayoutsReady } = require('./payouts');
 const {
   toCampusListing,
   toSharetribeAttrs,
@@ -383,6 +384,7 @@ exports.create = async (req, res) => {
     }
 
     if (!fields.draft) {
+      await assertPayoutsReady(sdk);
       await sdk.ownListings.publishDraft({ id });
     }
 
@@ -466,6 +468,7 @@ exports.update = async (req, res) => {
     }
     await sdk.ownListings.update(update);
     if (fields.status === 'active' && isDraft) {
+      await assertPayoutsReady(sdk);
       await sdk.ownListings.publishDraft({ id });
     }
 

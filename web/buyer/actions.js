@@ -1,8 +1,5 @@
 /** Buyer actions: what every button (ACTIONS) and form (FORMS) on the buyer pages does. */
 
-/** External seller application form. Empty until the link is ready. */
-const SELLER_APPLICATION_URL = "";
-
 /* ---------- Helpers ---------- */
 
 /** Makes an action that copies values into `state` and redraws: `update((target) => ({ storeTab: target.dataset.tab }))`. */
@@ -324,16 +321,8 @@ Object.assign(ACTIONS, {
     await refresh("account");
     showToast(`${ACCOUNT_SETTING_LABELS[key]} ${account[key] ? "on" : "off"}.`);
   },
-  /* Selling */
+  /* Selling — "start-selling" / create-store live in shared/sell-onboard.js */
 
-  /* Buyer "Apply to sell" opens the seller application when a URL is set. */
-  "start-selling": () => {
-    if (SELLER_APPLICATION_URL) {
-      window.open(SELLER_APPLICATION_URL, "_blank", "noopener,noreferrer");
-      return;
-    }
-    showToast("Seller applications open soon.");
-  },
   "choose-sell-kind": update((target) => ({ sellKind: target.dataset.kind, sellMerchandiseType: target.dataset.kind === "product" ? state.sellMerchandiseType : null })),
   "choose-merchandise-type": update((target) => ({ sellMerchandiseType: target.dataset.merchandiseType })),
   "cancel-sell": update(() => ({ sellKind: null, sellMerchandiseType: null }))
