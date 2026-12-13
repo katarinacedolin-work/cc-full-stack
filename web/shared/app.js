@@ -268,13 +268,45 @@ document.addEventListener("submit", (event) => {
   runOnce(form, handler, fields, form, event);
 });
 
+/** The named fields of a form that hold typed answers. */
+const draftFields = (form) => [...form.elements].filter((field) => field.name && !["submit", "button", "file"].includes(field.type));
+const draftKey = (form) => `${form.dataset.form}:${form.dataset.kind || ""}`;
+
+/**
+ * What has been typed into the page's forms, so a redraw does not wipe it. A search box redraws the
+ * page on every key, and a post form may be open beside it.
+ */
+function formDrafts() {
+  return [...document.querySelectorAll("#app-main form[data-form]")].map((form) => ({
+    key: draftKey(form),
+    fields: draftFields(form).map((field) => ({ name: field.name, value: field.value, checked: field.checked }))
+  }));
+}
+
+function restoreFormDrafts(drafts) {
+  for (const draft of drafts) {
+    const form = [...document.querySelectorAll("#app-main form[data-form]")].find((candidate) => draftKey(candidate) === draft.key);
+    if (!form) continue;
+    const fields = draftFields(form);
+    draft.fields.forEach((saved, index) => {
+      const field = fields[index];
+      if (!field || field.name !== saved.name) return;
+      if (field.type === "checkbox" || field.type === "radio") field.checked = saved.checked;
+      else field.value = saved.value;
+    });
+  }
+}
+
 document.addEventListener("input", (event) => {
   const input = event.target;
   if (!input.dataset.live) return;
   const caret = input.selectionStart;
   state[input.dataset.live] = input.value;
+  const drafts = formDrafts();
   render();
+  restoreFormDrafts(drafts);
   const redrawn = document.getElementById(input.id);
+  if (!redrawn) return;
   redrawn.focus();
   redrawn.setSelectionRange(caret, caret);
 });

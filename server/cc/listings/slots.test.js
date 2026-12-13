@@ -9,6 +9,11 @@ describe('durationFromUnit', () => {
     expect(durationFromUnit('hour')).toBe(60);
     expect(durationFromUnit('per person · 2 hr')).toBe(120);
   });
+
+  it('agrees with the length an order is booked for', () => {
+    expect(durationFromUnit('1 hour 30 min')).toBe(90);
+    expect(durationFromUnit('1 hr 15 min')).toBe(75);
+  });
 });
 
 describe('slotsFromWindows', () => {

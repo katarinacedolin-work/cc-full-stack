@@ -72,8 +72,12 @@ describe('signupWithGoogle terms', () => {
     __mockFns.loginWithIdp.mockReset();
     __mockFns.createWithIdp.mockResolvedValue({});
     __mockFns.loginWithIdp.mockResolvedValue({});
+    // signupWithGoogle reads the new user through the same SDK instance it logged in with.
     sharetribeSdk.createInstance.mockReturnValue({
-      currentUser: { createWithIdp: __mockFns.createWithIdp },
+      currentUser: {
+        createWithIdp: __mockFns.createWithIdp,
+        show: jest.fn().mockResolvedValue({ data: { data: currentUser } }),
+      },
       loginWithIdp: __mockFns.loginWithIdp,
     });
     getSdk.mockReturnValue({

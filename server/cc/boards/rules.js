@@ -21,10 +21,23 @@ const INCOMPLETE = {
 // How long a post stays on its board.
 const DAYS_ON_BOARD = { job: 60, housing: 60, ticket: 30 };
 
+// Only typed text counts. An object or a list would be saved as "[object Object]" or "a,b".
 const text = value =>
-  String(value ?? '')
+  (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
     .replace(/\s+/g, ' ')
     .trim();
+
+/**
+ * A price as someone types it: "25", "$25", "1,000.50". Anything else, like "1e3" or "-20",
+ * is not a price, rather than a different number with some characters dropped.
+ *
+ * @returns {number} the price in dollars, rounded to cents, or NaN
+ */
+const priceOf = value => {
+  const typed = text(value).replace(/^\$\s*/, '');
+  if (!/^(\d{1,3}(,\d{3})+|\d+)?(\.\d*)?$/.test(typed) || !/\d/.test(typed)) return NaN;
+  return Math.round(Number(typed.replace(/,/g, '')) * 100) / 100;
+};
 
 const incomplete = message => httpError(400, 'post-incomplete', message);
 
@@ -50,13 +63,14 @@ const readTicket = body => {
   if (event.length > 60) throw httpError(400, 'post-too-long', 'Keep the event name short.');
   if (ticketKind === 'request') return { title: event, summary: '', details: { ticketKind } };
 
-  const amount = Number(String(body.price ?? '').replace(/[^0-9.]/g, ''));
+  const amount = priceOf(body.price);
+  // A price that rounds to $0.00 is not a price either.
   if (!(amount > 0)) throw incomplete('Add the event and a price.');
   if (amount > MAX_TICKET_PRICE) throw httpError(400, 'price-too-high', 'That price is too high.');
   return {
     title: event,
     summary: '',
-    details: { ticketKind, price: Math.round(amount * 100) / 100 },
+    details: { ticketKind, price: amount },
   };
 };
 

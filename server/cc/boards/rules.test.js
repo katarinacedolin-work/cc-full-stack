@@ -68,6 +68,34 @@ describe('readPost', () => {
     ).toBe(12.51);
   });
 
+  it.each([['1,000.50', 1000.5], ['$ 40', 40], ['12.', 12], ['.5', 0.5]])(
+    'reads %p as a price',
+    (price, expected) => {
+      expect(
+        readPost({ kind: 'ticket', ticketKind: 'resell', event: 'Game', price }).details.price
+      ).toBe(expected);
+    }
+  );
+
+  it.each(['1e3', '-20', '0.001', '1.2.3', '1,00', '12 dollars', {}])(
+    'does not guess a price from %p',
+    price => {
+      expect(() =>
+        readPost({ kind: 'ticket', ticketKind: 'resell', event: 'Game', price })
+      ).toThrow('Add the event and a price.');
+    }
+  );
+
+  it('does not save an object or a list as text', () => {
+    const job = { kind: 'job', title: 'Barista', where: 'Union', schedule: 'Mornings', pay: '$18' };
+    expect(() => readPost({ ...job, summary: 'Make coffee', where: { a: 1 } })).toThrow(
+      expect.objectContaining({ code: 'post-incomplete' })
+    );
+    expect(() => readPost({ ...job, summary: 'Make coffee', title: ['a', 'b'] })).toThrow(
+      expect.objectContaining({ code: 'post-incomplete' })
+    );
+  });
+
   it('reads a ticket request, which has no price', () => {
     expect(
       readPost({ kind: 'ticket', ticketKind: 'request', event: 'Open Air concert', price: '40' })

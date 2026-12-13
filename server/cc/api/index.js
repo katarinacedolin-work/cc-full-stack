@@ -124,21 +124,71 @@ router.use((req, res) => {
   res.status(404).json({ error: { code: 'not-found', message: 'That address does not exist.' } });
 });
 
+/**
+ * Turns an error that is not one of ours into a status and a message that can be shown.
+ * Sharetribe SDK errors carry a status and a code too, but their message is the HTTP
+ * client's ("Request failed with status code 404"). Body parser errors have a status and
+ * no code.
+ *
+ * @param {Error} err
+ * @returns {{ status: number, code: string, message: string }|null} null for a server error
+ */
+const describeError = err => {
+  if (err?.type === 'entity.parse.failed') {
+    return { status: 400, code: 'bad-request', message: 'That request could not be read.' };
+  }
+  if (err?.type === 'entity.too.large') {
+    return { status: 413, code: 'too-large', message: 'That is too much to send at once.' };
+  }
+  const status = Number(err?.status);
+  if (!Number.isInteger(status) || status < 400) return null;
+  const fromSdk = Boolean(err.response || err.isAxiosError);
+  // httpError() always sets both status and code. Keep those messages, including 503.
+  if (!fromSdk && err.code) return { status, code: err.code, message: err.message };
+  if (status >= 500) return null;
+  if (status === 401) {
+    return { status, code: 'sign-in-required', message: 'Sign in to continue.' };
+  }
+  if (status === 403) {
+    return { status, code: 'not-allowed', message: 'Your account cannot do that.' };
+  }
+  if (status === 404) {
+    return { status, code: 'not-found', message: 'That is no longer here.' };
+  }
+  if (status === 409) {
+    return {
+      status,
+      code: 'conflict',
+      message: 'That changed in the meantime. Refresh and try again.',
+    };
+  }
+  if (status === 429) {
+    return { status, code: 'slow-down', message: 'That was a lot at once. Wait a moment.' };
+  }
+  return {
+    status: 400,
+    code: 'request-failed',
+    message: 'That did not work. Check what you entered and try again.',
+  };
+};
+
 // Express recognizes an error handler by its four arguments.
 // eslint-disable-next-line no-unused-vars
 router.use((err, req, res, next) => {
-  // httpError() always sets both status and code. Keep those messages, including 503.
-  const known = Number.isInteger(err.status) && err.status >= 400 && Boolean(err.code);
-  if (!known || err.status >= 500) {
+  const known = describeError(err);
+  // httpError() messages are expected. Everything else is worth a look.
+  if (!known || known.status >= 500 || err.response || err.isAxiosError) {
     log.error(err, 'cc-api-request-failed', { path: req.path });
   }
   if (known) {
-    res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    res.status(known.status).json({ error: { code: known.code, message: known.message } });
     return;
   }
   res.status(500).json({
     error: { code: 'server-error', message: 'Something went wrong on our side. Please try again.' },
   });
 });
+
+router.describeError = describeError;
 
 module.exports = router;

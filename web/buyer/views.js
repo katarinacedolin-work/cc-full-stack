@@ -1193,7 +1193,7 @@ function sellTicketForm() {
       <div class="field"><label for="listing-event-time">Start time</label><input id="listing-event-time" name="eventTime" type="time" required /><span class="field-note">San Diego time.</span></div>
       <div class="field"><label for="listing-venue">Where it is</label><input id="listing-venue" name="venue" required maxlength="80" placeholder="e.g. Art North studio" /></div>
       <div class="field"><label for="listing-host">Hosted by</label><input id="listing-host" name="host" maxlength="60" placeholder="Your club or organization" /><span class="field-note">Leave it empty to show your own name.</span></div>
-      <div class="field"><label for="listing-price">Price per ticket</label><input id="listing-price" name="price" type="number" min="1" step="0.5" required placeholder="10" /></div>
+      <div class="field"><label for="listing-price">Price per ticket</label><input id="listing-price" name="price" type="number" min="1" max="10000" step="0.01" required placeholder="10" /></div>
       <div class="field"><label for="listing-quantity">Tickets for sale</label><input id="listing-quantity" name="quantity" type="number" min="1" required value="50" /></div>
       <div class="field full"><label for="listing-description">Description</label><textarea id="listing-description" name="description" required placeholder="What is happening, who it is for and what to bring."></textarea></div>
       <div class="field full"><label class="check-row" for="listing-host-confirmed"><input id="listing-host-confirmed" name="hostConfirmed" type="checkbox" value="yes" required /> <span>I am hosting this event, or I sell its tickets for the host.</span></label><span class="field-note">Reselling a ticket you bought somewhere else is not allowed here. Use the ticket chat for that.</span></div>
@@ -1230,9 +1230,9 @@ function sellForm(kind) {
     <div class="eyebrow">${stepLabel} · ${service ? "Service details" : merchandiseTypeLabel(state.sellMerchandiseType)}</div>
     <h3>${heading}</h3>
     <div class="form-grid">
-      <div class="field full"><label for="listing-title">Title</label><input id="listing-title" name="title" required placeholder="${titlePlaceholder}" /></div>
+      <div class="field full"><label for="listing-title">Title</label><input id="listing-title" name="title" required maxlength="70" placeholder="${titlePlaceholder}" /></div>
       <div class="field"><label for="listing-category">Category</label><select id="listing-category" name="category">${optionTags(categories)}</select></div>
-      <div class="field"><label for="listing-price">Price</label><input id="listing-price" name="price" type="number" min="1" required placeholder="${service ? "35" : "20"}" /></div>
+      <div class="field"><label for="listing-price">Price</label><input id="listing-price" name="price" type="number" min="1" max="10000" step="0.01" required placeholder="${service ? "35" : "20"}" /></div>
       ${kindFields}
       <div class="field full"><label for="listing-description">Description</label><textarea id="listing-description" name="description" required placeholder="${descriptionPlaceholder}"></textarea><span class="field-note">${descriptionNote}</span></div>
     </div>

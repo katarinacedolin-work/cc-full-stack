@@ -150,5 +150,21 @@ describe('orders that are waiting for payment', () => {
       });
       expect(res.json).not.toHaveBeenCalled();
     });
+
+    it('says the order is gone, not the HTTP client error, when Sharetribe cannot find it', async () => {
+      signInAs('buyer-1');
+      const sdkError = Object.assign(new Error('Request failed with status code 404'), {
+        status: 404,
+        code: 'ERR_BAD_REQUEST',
+        isAxiosError: true,
+        response: { status: 404 },
+      });
+      sdk.transactions.show.mockRejectedValue(sdkError);
+      await expect(orders.show({ params: { id: 'tx-1' } }, mockRes())).rejects.toMatchObject({
+        status: 404,
+        code: 'order-not-found',
+        message: 'That order is no longer here.',
+      });
+    });
   });
 });

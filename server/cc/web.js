@@ -118,7 +118,16 @@ const page = file => (req, res) =>
   res.set('Cache-Control', 'no-cache').sendFile(path.join(webDir, file));
 
 app.get('/', page('index.html'));
-app.get('/sell', page('seller.html'));
+// Express also matches /sell/ and /SELL here. The page loads its files by relative paths, which
+// break under /sell/, so anything but the exact path goes to /sell first.
+app.get('/sell', (req, res, next) => {
+  if (req.path !== '/sell') {
+    const queryStart = req.originalUrl.indexOf('?');
+    res.redirect(301, `/sell${queryStart >= 0 ? req.originalUrl.slice(queryStart) : ''}`);
+    return;
+  }
+  page('seller.html')(req, res, next);
+});
 // Sharetribe's built-in emails link to these exact paths.
 app.get('/verify-email', page('auth/verify-email.html'));
 app.get('/reset-password', page('auth/reset-password.html'));

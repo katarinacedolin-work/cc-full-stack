@@ -338,3 +338,14 @@ h4 { font-size: 17px; margin-bottom: 6px; }
 .book-times-list { display: grid; gap: 8px; align-content: start; max-height: 312px; overflow: auto; padding-right: 4px; }
 .book-time { width: 100%; min-height: 42px; border: 1.5px solid var(--cobalt); border-radius: 8px; background: #fff; color: var(--cobalt); font-size: 14px; font-weight: 800; }
 .book-time:hover, .book-time.is-selected { background: var(--cobalt); color: #fff; }
+
+/* Phones: both logos and the three header buttons have to fit in one row without scrolling sideways. */
+@media (max-width: 420px) {
+  .desktop-header { gap: 8px; }
+  .brand-button { gap: 6px; min-width: 0; }
+  .brand-logo, .brand-campus-logo { height: 24px; }
+  .brand-campus-separator { font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .brand-campus-separator, .brand-campus-logo { display: none; }
+}

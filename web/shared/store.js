@@ -91,7 +91,11 @@ const NAVIGATION_DEFAULTS = {
   selectedAgentId: null,
   selectedApartmentId: null,
   sellKind: null,
-  sellMerchandiseType: null
+  sellMerchandiseType: null,
+  /* Post forms on the boards close when someone leaves the page, so they never come back half-open. */
+  jobFormOpen: false,
+  housingFormOpen: false,
+  ticketPostKind: null
 };
 
 const state = {
@@ -130,10 +134,7 @@ const state = {
   checkoutFromOrder: null, // set when checkout was opened from an unpaid order, so Back returns to it
   config: null,
 
-  /* Buyer: boards and settings. */
-  jobFormOpen: false,
-  housingFormOpen: false,
-  ticketPostKind: null,
+  /* Buyer: settings. */
   settingsSection: "account",
 
   /* Seller Hub. */

@@ -162,6 +162,39 @@ describe('stores.upsert', () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['about', { about: 'x'.repeat(1001) }],
+    ['name', { name: 'x'.repeat(41) }],
+    ['tagline', { tagline: 'x'.repeat(81) }],
+    ['announcement', { announcement: 'x'.repeat(101) }],
+    ['policy', { policies: { pickup: 'x'.repeat(201) } }],
+    ['collection name', { collections: [{ name: 'x'.repeat(41), listingIds: [] }] }],
+  ])('refuses a %s that is too long and does not write the profile', async (label, body) => {
+    await expect(
+      stores.upsert({ params: { id: 'maya-makes-photo' }, body }, mockRes())
+    ).rejects.toMatchObject({ status: 400, code: 'store-field-too-long' });
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('keeps answers at the limit', async () => {
+    await stores.upsert(
+      {
+        params: { id: 'maya-makes-photo' },
+        body: { about: 'x'.repeat(1000), name: 'x'.repeat(40) },
+      },
+      mockRes()
+    );
+    const saved = updateProfile.mock.calls[0][0].publicData.stores[0];
+    expect(saved.about).toHaveLength(1000);
+    expect(saved.name).toHaveLength(40);
+  });
+
+  it('does not save an object as text', async () => {
+    await expect(
+      stores.upsert({ params: { id: 'maya-makes-photo' }, body: { name: {} } }, mockRes())
+    ).rejects.toMatchObject({ status: 400, code: 'store-name-required' });
+  });
+
   it('refuses to clear the name of a store that already exists', async () => {
     await expect(
       stores.upsert({ params: { id: 'maya-makes-photo' }, body: { name: '  ' } }, mockRes())

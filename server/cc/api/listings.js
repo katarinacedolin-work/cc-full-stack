@@ -14,11 +14,10 @@ const {
   openAvailabilityPlan,
   isRemovedListing,
   listingImageSourceUrls,
-  wholeQuantity,
 } = require('../listings/mapListing');
 const { availabilityFor, BOOKING_WINDOW_DAYS } = require('../listings/slots');
 
-const { parseSlot } = require('../time');
+const { parseSlot, readDuration, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES } = require('../time');
 const { eventProblem } = require('../tickets/rules');
 
 const { UUID } = types;
@@ -30,6 +29,9 @@ const { UUID } = types;
 const withEventStart = fields => {
   if (!fields.eventDate && !fields.eventTime) return fields;
   const start = parseSlot(fields.eventDate, fields.eventTime);
+  if (!start && fields.eventDate && fields.eventTime) {
+    throw httpError(400, 'event-time-invalid', 'That event date and time do not look right.');
+  }
   return { ...fields, eventStartsAt: start ? start.toISOString() : null };
 };
 
@@ -100,6 +102,74 @@ const requireUser = async (req, res) => {
 const sharetribeMessage = (error, fallback) => {
   const first = error?.data?.errors?.[0];
   return first?.title || first?.detail || fallback;
+};
+
+// An error from httpError() already says what went wrong. Sharetribe SDK errors also carry a
+// status and a code, but they come from the HTTP client and need a message of our own.
+const isOwnError = error =>
+  Boolean(error?.status && error?.code && !error.response && !error.isAxiosError);
+
+// Stripe charges at least $0.50 and at most $999,999.99. Campus listings stay well inside both.
+const MIN_PRICE = 1;
+const MAX_PRICE = 10000;
+
+const assertPrice = value => {
+  const price = Number(value);
+  if (!(price >= MIN_PRICE)) {
+    throw httpError(400, 'price-required', 'Add a price of at least $1.00.');
+  }
+  if (price > MAX_PRICE) {
+    throw httpError(400, 'price-too-high', 'Keep the price at $10,000 or less.');
+  }
+};
+
+const MAX_TITLE = 70;
+const MAX_STOCK = 10000;
+
+const typedText = value => (typeof value === 'string' ? value.trim() : '');
+
+const assertTitle = value => {
+  const title = typedText(value);
+  if (!title) throw httpError(400, 'title-required', 'Add a title.');
+  if (title.length > MAX_TITLE) {
+    throw httpError(400, 'title-too-long', `Keep the title to ${MAX_TITLE} characters or fewer.`);
+  }
+};
+
+const assertDescription = value => {
+  if (!typedText(value)) throw httpError(400, 'description-required', 'Add a description.');
+};
+
+/**
+ * Stock must be a whole number. Reading "abc" as 0 used to mark the item sold out without a word.
+ *
+ * @param {*} value what the client sent
+ * @returns {number}
+ */
+const stockOf = value => {
+  // Only plain digits, so "1e3" or "0x10" are not read as a thousand or sixteen.
+  const number = typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value;
+  if (!Number.isInteger(number) || number < 0 || number > MAX_STOCK) {
+    throw httpError(
+      400,
+      'quantity-invalid',
+      `Set the stock to a whole number from 0 to ${MAX_STOCK.toLocaleString('en-US')}.`
+    );
+  }
+  return number;
+};
+
+// Text like "session" gives no length and books an hour. A length that can be read must fit.
+const assertDuration = publicData => {
+  if (publicData.kind !== 'service') return;
+  const minutes = readDuration(`${publicData.duration || ''} ${publicData.unit || ''}`);
+  if (minutes != null && (minutes < MIN_DURATION_MINUTES || minutes > MAX_DURATION_MINUTES)) {
+    throw httpError(
+      400,
+      'duration-invalid',
+      `A session must last from ${MIN_DURATION_MINUTES} minutes to ${MAX_DURATION_MINUTES / 60} hours.`
+    );
+  }
 };
 
 const downloadImage = async url => {
@@ -349,12 +419,11 @@ exports.availability = async (req, res) => {
 exports.create = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   const fields = withEventStart(req.body || {});
-  if (!String(fields.title || '').trim() || !String(fields.description || '').trim()) {
-    throw httpError(400, 'listing-incomplete', 'Add a title and a description.');
-  }
-  if (!(Number(fields.price) > 0)) {
-    throw httpError(400, 'price-required', 'Add a price of at least $1.00.');
-  }
+  assertTitle(fields.title);
+  assertDescription(fields.description);
+  assertPrice(fields.price);
+  const typedStock = fields.quantityAvailable ?? fields.quantity;
+  const stock = typedStock == null || typedStock === '' ? 1 : stockOf(typedStock);
 
   const ownedStoreIds = storeIdsOf(user);
   // Reject a shop the caller does not own instead of publishing onto it.
@@ -369,6 +438,12 @@ exports.create = async (req, res) => {
     attrs.availabilityPlan = openAvailabilityPlan();
   }
   assertSellableEvent(attrs.publicData);
+  assertDuration(attrs.publicData);
+  // Check payouts before anything is saved. Checking after createDraft left a hidden draft
+  // behind every time publishing was refused.
+  if (!fields.draft) {
+    await assertPayoutsReady(sdk);
+  }
 
   try {
     const created = await sdk.ownListings.createDraft({
@@ -379,18 +454,17 @@ exports.create = async (req, res) => {
 
     if (usesStock(kind)) {
       // 0 means sold out. || would treat that as missing and restock the new listing to 1.
-      const quantity = wholeQuantity(fields.quantityAvailable ?? fields.quantity, 1);
-      await setStock(sdk, id, null, quantity);
+      await setStock(sdk, id, null, stock);
     }
 
     if (!fields.draft) {
-      await assertPayoutsReady(sdk);
       await sdk.ownListings.publishDraft({ id });
     }
 
     const { listing, included } = await showOwn(sdk, id);
     res.status(201).json({ listing: toCampusListing(listing, included) });
   } catch (e) {
+    if (isOwnError(e)) throw e;
     throw httpError(
       e.status || 400,
       'create-failed',
@@ -440,6 +514,23 @@ exports.update = async (req, res) => {
     assertSellableEvent(attrs.publicData);
   }
 
+  if ('title' in fields) assertTitle(fields.title);
+  if ('description' in fields) assertDescription(fields.description);
+  // A listing can't go live without a real price, even one saved before prices were checked.
+  if ('price' in fields || goingLive) {
+    assertPrice('price' in fields ? fields.price : before.price);
+  }
+  const wantsStock = 'quantityAvailable' in fields || 'quantity' in fields;
+  const newStock = wantsStock ? stockOf(fields.quantityAvailable ?? fields.quantity) : null;
+  if (['unit', 'duration', 'kind'].some(key => key in fields) || goingLive) {
+    assertDuration(attrs.publicData);
+  }
+  // Publishing a draft needs payouts. Check before the edit is saved, so a refused publish
+  // does not leave half of the change behind.
+  if (fields.status === 'active' && current.listing.attributes.state === 'draft') {
+    await assertPayoutsReady(sdk);
+  }
+
   const update = { id };
   if ('title' in fields) update.title = attrs.title;
   if ('description' in fields) update.description = attrs.description;
@@ -468,22 +559,20 @@ exports.update = async (req, res) => {
     }
     await sdk.ownListings.update(update);
     if (fields.status === 'active' && isDraft) {
-      await assertPayoutsReady(sdk);
       await sdk.ownListings.publishDraft({ id });
     }
 
-    const wantsStock = 'quantityAvailable' in fields || 'quantity' in fields;
     if (usesStock(kind) && wantsStock) {
       const oldTotal = currentStockOf(current.listing, current.included);
-      const newTotal = wholeQuantity(fields.quantityAvailable ?? fields.quantity);
-      if (oldTotal !== newTotal) {
-        await setStock(sdk, id, oldTotal, newTotal);
+      if (oldTotal !== newStock) {
+        await setStock(sdk, id, oldTotal, newStock);
       }
     }
 
     const { listing, included } = await showOwn(sdk, id);
     res.json({ listing: toCampusListing(listing, included) });
   } catch (e) {
+    if (isOwnError(e)) throw e;
     throw httpError(
       e.status || 400,
       'update-failed',

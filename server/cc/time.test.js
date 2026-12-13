@@ -1,4 +1,4 @@
-const { parseSlot, toSlot, durationMinutes, fromCampusTime } = require('./time');
+const { parseSlot, toSlot, durationMinutes, readDuration, fromCampusTime } = require('./time');
 
 describe('parseSlot', () => {
   it('reads a campus date and clock in standard time', () => {
@@ -21,6 +21,21 @@ describe('parseSlot', () => {
     expect(parseSlot('2026-12-01', 'soon')).toBeNull();
     expect(parseSlot('next week', '4:00 PM')).toBeNull();
     expect(parseSlot('2026-12-01', '25:00')).toBeNull();
+  });
+
+  it('refuses dates and times that do not exist', () => {
+    expect(parseSlot('2026-02-30', '4:00 PM')).toBeNull();
+    expect(parseSlot('2026-13-01', '4:00 PM')).toBeNull();
+    expect(parseSlot('2026-12-40', '4:00 PM')).toBeNull();
+    expect(parseSlot('2026-12-01', '13:00 PM')).toBeNull();
+    expect(parseSlot('2026-12-01', '0:00 PM')).toBeNull();
+    // The clocks go from 2:00 AM straight to 3:00 AM.
+    expect(parseSlot('2027-03-14', '2:30 AM')).toBeNull();
+  });
+
+  it('reads a leap day and the repeated hour when the clocks go back', () => {
+    expect(parseSlot('2028-02-29', '4:00 PM').toISOString()).toBe('2028-03-01T00:00:00.000Z');
+    expect(parseSlot('2026-11-01', '1:30 AM').toISOString()).toBe('2026-11-01T08:30:00.000Z');
   });
 });
 
@@ -46,9 +61,24 @@ describe('durationMinutes', () => {
     expect(durationMinutes({ durationMinutes: 30, unit: 'hour' })).toBe(30);
   });
 
+  it('adds hours and minutes together', () => {
+    expect(durationMinutes({ duration: '1 hour 30 min' })).toBe(90);
+    expect(durationMinutes({ duration: '1 hr 15 min' })).toBe(75);
+    expect(durationMinutes({ duration: '1h30' })).toBe(90);
+    expect(durationMinutes({ duration: '2h 45m' })).toBe(165);
+    expect(durationMinutes({ duration: 'half an hour' })).toBe(30);
+  });
+
   it('falls back to an hour', () => {
     expect(durationMinutes({ unit: 'hour' })).toBe(60);
     expect(durationMinutes({ unit: 'session' })).toBe(60);
     expect(durationMinutes()).toBe(60);
+    expect(durationMinutes({ duration: '0 min' })).toBe(60);
+  });
+
+  it('gives null when the text has no length', () => {
+    expect(readDuration('session')).toBeNull();
+    expect(readDuration('per person')).toBeNull();
+    expect(readDuration('0 min')).toBe(0);
   });
 });

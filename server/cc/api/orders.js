@@ -242,7 +242,9 @@ exports.show = async (req, res) => {
     }
     res.json({ order });
   } catch (e) {
-    if (e.status && e.code) throw e;
+    // Our own errors (a 403 from assertParticipant) go out as they are. Sharetribe SDK errors also
+    // carry a status and a code, but their message is the HTTP client's, not one to show anyone.
+    if (e.status && e.code && !e.response && !e.isAxiosError) throw e;
     throw httpError(404, 'order-not-found', 'That order is no longer here.');
   }
 };

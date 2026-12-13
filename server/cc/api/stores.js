@@ -100,16 +100,43 @@ exports.show = async (req, res) => {
   res.json({ store: toStore(store, user) });
 };
 
-const text = value => String(value ?? '').trim();
+const text = value =>
+  (typeof value === 'string' || typeof value === 'number' ? String(value) : '').trim();
+
+// The longest answer each store field takes. Seller Hub's store form uses the same limits.
+const LIMITS = {
+  name: 40,
+  handle: 24,
+  tagline: 80,
+  announcement: 100,
+  about: 1000,
+  policy: 200,
+  collectionName: 40,
+  collections: 20,
+};
+
+const limited = (value, max, label, shownMax = max) => {
+  if (value.length > max) {
+    throw httpError(
+      400,
+      'store-field-too-long',
+      `Keep the ${label} to ${shownMax} characters or fewer.`
+    );
+  }
+  return value;
+};
 
 const POLICY_KEYS = ['cancellation', 'pickup', 'hours'];
 
 const cleanCollections = collections =>
   (Array.isArray(collections) ? collections : [])
     .filter(collection => collection && text(collection.name))
+    .slice(0, LIMITS.collections)
     .map(collection => ({
-      name: text(collection.name),
-      listingIds: Array.isArray(collection.listingIds) ? collection.listingIds : [],
+      name: limited(text(collection.name), LIMITS.collectionName, 'collection name'),
+      listingIds: Array.isArray(collection.listingIds)
+        ? collection.listingIds.filter(id => typeof id === 'string').slice(0, 500)
+        : [],
     }));
 
 const cleanPolicies = (policies, current) => {
@@ -117,7 +144,7 @@ const cleanPolicies = (policies, current) => {
     policies && typeof policies === 'object' && !Array.isArray(policies) ? policies : {};
   const prior = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
   return POLICY_KEYS.reduce((next, key) => {
-    if (key in incoming) next[key] = String(incoming[key] ?? '');
+    if (key in incoming) next[key] = limited(text(incoming[key]), LIMITS.policy, 'policy');
     else if (key in prior) next[key] = prior[key];
     return next;
   }, {});
@@ -137,17 +164,27 @@ const applyStoreChanges = (current, body) => {
   if ('name' in body) {
     const name = text(body.name);
     if (!name) throw httpError(400, 'store-name-required', 'Give the store a name.');
-    next.name = name;
+    next.name = limited(name, LIMITS.name, 'store name');
   }
   if ('handle' in body) {
     const handle = text(body.handle);
-    next.handle = handle ? handle.replace(/^@?/, '@') : current.handle || current.id;
+    next.handle = handle
+      ? limited(handle.replace(/^@?/, '@'), LIMITS.handle + 1, 'handle', LIMITS.handle)
+      : current.handle || current.id;
   }
-  if ('tagline' in body) next.tagline = text(body.tagline);
+  if ('tagline' in body) next.tagline = limited(text(body.tagline), LIMITS.tagline, 'tagline');
   if ('emoji' in body) next.emoji = emojiOf(body.emoji, current.emoji || '✦');
   if ('accent' in body) next.accent = accentOf(body.accent, current.accent || 'cobalt');
-  if ('announcement' in body) next.announcement = text(body.announcement);
-  if ('about' in body) next.about = String(body.about ?? '');
+  if ('announcement' in body) {
+    next.announcement = limited(text(body.announcement), LIMITS.announcement, 'announcement');
+  }
+  if ('about' in body) {
+    next.about = limited(
+      typeof body.about === 'string' ? body.about : '',
+      LIMITS.about,
+      'about text'
+    );
+  }
   if ('policies' in body) next.policies = cleanPolicies(body.policies, current.policies);
   if ('collections' in body) next.collections = cleanCollections(body.collections);
   next.emoji = emojiOf(next.emoji, '✦');

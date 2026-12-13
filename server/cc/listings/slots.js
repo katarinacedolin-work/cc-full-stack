@@ -4,6 +4,7 @@
  */
 
 const { TIMEZONE } = require('./mapListing');
+const { durationMinutes } = require('../time');
 
 const BOOKING_WINDOW_DAYS = 60;
 const SLOT_STEP_MINUTES = 30;
@@ -14,13 +15,8 @@ const SLOT_STEP_MINUTES = 30;
  * @param {string} unit
  * @returns {number} minutes
  */
-const durationFromUnit = unit => {
-  const text = String(unit || '').toLowerCase();
-  const hours = text.match(/(\d+(?:\.\d+)?)\s*(hour|hr)/);
-  if (hours) return Math.round(Number(hours[1]) * 60);
-  const minutes = text.match(/(\d+)\s*min/);
-  return minutes ? Number(minutes[1]) : 60;
-};
+// The same reading as an order uses, so the open times and the booked length agree.
+const durationFromUnit = unit => durationMinutes({ unit });
 
 const zonedParts = (date, timeZone) => {
   const parts = new Intl.DateTimeFormat('en-US', {

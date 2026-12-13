@@ -92,9 +92,9 @@ exports.getSession = async (req, res) => {
  * The name other students see next to listings, orders and messages.
  */
 exports.updateAccount = async (req, res) => {
-  const displayName = String(req.body?.displayName || '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const raw = req.body?.displayName;
+  // Anything but text (an object, a list) would be saved as "[object Object]".
+  const displayName = (typeof raw === 'string' ? raw : '').replace(/\s+/g, ' ').trim();
   if (!displayName) throw httpError(400, 'name-required', 'Add a display name.');
   if (displayName.length > 48) {
     throw httpError(400, 'name-too-long', 'Keep your display name under 48 characters.');

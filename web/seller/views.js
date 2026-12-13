@@ -341,7 +341,7 @@ function sellerListingEditView() {
         <div class="form-grid">
           <div class="field full"><label for="edit-title">Title</label><input id="edit-title" required maxlength="70" data-draft="title" value="${escapeHtml(draft.title)}" /></div>
           ${categoryField}
-          <div class="field"><label for="edit-price">Price ($)</label><input id="edit-price" type="number" min="1" step="0.5" required data-draft="price" value="${escapeHtml(draft.price)}" /></div>
+          <div class="field"><label for="edit-price">Price ($)</label><input id="edit-price" type="number" min="1" max="10000" step="0.01" required data-draft="price" value="${escapeHtml(draft.price)}" /></div>
           ${unitField}
           <div class="field"><label for="edit-emoji">Cover emoji</label><input id="edit-emoji" maxlength="4" data-draft="emoji" value="${escapeHtml(draft.emoji)}" /></div>
           <div class="field full"><label>Cover color</label><div class="swatch-row">${swatches}</div></div>
@@ -803,7 +803,7 @@ function sellerStoreEditView() {
   if (!store || !draft) return sellerStoresView();
   const storeItems = everyListing().filter((listing) => listingOnStore(listing, store));
   const swatches = ACCENTS.map((accent) => `<button type="button" class="swatch ${accent} ${draft.accent === accent ? "active" : ""}" data-action="seller-set-draft-accent" data-accent="${accent}" aria-label="${accent} theme"></button>`).join("");
-  const collections = draft.collections.map((collection, index) => `<div class="collection-block"><div class="collection-head"><input aria-label="Collection name" data-collection-name="${index}" value="${escapeHtml(collection.name)}" /><button type="button" class="icon-button danger" data-action="seller-remove-collection" data-index="${index}" aria-label="Remove ${escapeHtml(collection.name)}">${icon("trash")}</button></div><div class="collection-items">${storeItems.map((listing) => `<label class="collection-item"><input type="checkbox" data-collection-index="${index}" value="${listing.id}" ${collection.listingIds.includes(listing.id) ? "checked" : ""} /> <span>${emojiHtml(listing.emoji)} ${escapeHtml(listing.title)}</span></label>`).join("") || `<span class="muted small">Add listings to this store first.</span>`}</div></div>`).join("");
+  const collections = draft.collections.map((collection, index) => `<div class="collection-block"><div class="collection-head"><input aria-label="Collection name" maxlength="40" data-collection-name="${index}" value="${escapeHtml(collection.name)}" /><button type="button" class="icon-button danger" data-action="seller-remove-collection" data-index="${index}" aria-label="Remove ${escapeHtml(collection.name)}">${icon("trash")}</button></div><div class="collection-items">${storeItems.map((listing) => `<label class="collection-item"><input type="checkbox" data-collection-index="${index}" value="${listing.id}" ${collection.listingIds.includes(listing.id) ? "checked" : ""} /> <span>${emojiHtml(listing.emoji)} ${escapeHtml(listing.title)}</span></label>`).join("") || `<span class="muted small">Add listings to this store first.</span>`}</div></div>`).join("");
   return `${sellerHeader({ eyebrow: "Edit store", title: escapeHtml(store.name), sub: plural(storeItems.length, "listing"), back: { view: "seller-stores", label: "Back to your store" }, actions: `<button class="ghost-button" data-action="seller-preview-store" data-id="${store.id}">${icon("eye")} Preview store</button>` })}
     <div class="editor-layout">
       <form class="form-card editor-form" data-form="seller-save-store">
@@ -815,13 +815,13 @@ function sellerStoreEditView() {
           <div class="field"><label for="store-emoji">Logo emoji</label><input id="store-emoji" maxlength="4" data-draft="emoji" value="${escapeHtml(draft.emoji)}" /></div>
           <div class="field"><label>Theme color</label><div class="swatch-row">${swatches}</div></div>
           <div class="field full"><label for="store-announcement">Announcement</label><input id="store-announcement" maxlength="100" data-draft="announcement" value="${escapeHtml(draft.announcement)}" placeholder="e.g. New drop every Sunday" /><span class="field-note">Shows at the top of your store page. Leave empty to hide it.</span></div>
-          <div class="field full"><label for="store-about">About</label><textarea id="store-about" data-draft="about">${escapeHtml(draft.about)}</textarea></div>
+          <div class="field full"><label for="store-about">About</label><textarea id="store-about" maxlength="1000" data-draft="about">${escapeHtml(draft.about)}</textarea></div>
         </div>
         <h3 class="editor-section-title">Policies</h3>
         <div class="form-grid">
-          <div class="field full"><label for="store-cancel">Cancellations & returns</label><input id="store-cancel" data-draft="cancellation" value="${escapeHtml(draft.cancellation)}" /></div>
-          <div class="field full"><label for="store-pickup">Pickup & delivery</label><input id="store-pickup" data-draft="pickup" value="${escapeHtml(draft.pickup)}" /></div>
-          <div class="field full"><label for="store-hours">Hours</label><input id="store-hours" data-draft="hours" value="${escapeHtml(draft.hours)}" /></div>
+          <div class="field full"><label for="store-cancel">Cancellations & returns</label><input id="store-cancel" maxlength="200" data-draft="cancellation" value="${escapeHtml(draft.cancellation)}" /></div>
+          <div class="field full"><label for="store-pickup">Pickup & delivery</label><input id="store-pickup" maxlength="200" data-draft="pickup" value="${escapeHtml(draft.pickup)}" /></div>
+          <div class="field full"><label for="store-hours">Hours</label><input id="store-hours" maxlength="200" data-draft="hours" value="${escapeHtml(draft.hours)}" /></div>
         </div>
         <h3 class="editor-section-title">Collections</h3>
         <p class="muted small">Collections are the chips buyers use to browse your store.</p>
