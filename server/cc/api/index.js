@@ -22,6 +22,8 @@ const notifications = require('./notifications');
 const boards = require('./boards');
 const directory = require('./directory');
 const support = require('./support');
+const account = require('./account');
+const safety = require('./safety');
 
 const router = express.Router();
 
@@ -39,6 +41,7 @@ router.post('/verify-email', asyncHandler(auth.verifyEmail));
 router.post('/resend-verification', asyncHandler(auth.resendVerification));
 router.post('/signup-with-google', asyncHandler(auth.signupWithGoogle));
 router.patch('/account', asyncHandler(auth.updateAccount));
+router.post('/account/delete', asyncHandler(account.deleteAccount));
 
 if (auth.devLoginEnabled()) {
   router.get('/dev-login', asyncHandler(auth.devLoginStatus));
@@ -117,6 +120,13 @@ router.post('/board-posts', asyncHandler(boards.create));
 router.delete('/board-posts/:id', asyncHandler(boards.remove));
 router.get('/directory', asyncHandler(directory.list));
 router.post('/support', asyncHandler(support.create));
+
+// ================ Reports and blocks ================ //
+
+router.post('/reports', asyncHandler(safety.create));
+router.get('/blocks', asyncHandler(safety.list));
+router.post('/blocks', asyncHandler(safety.add));
+router.delete('/blocks/:userId', asyncHandler(safety.remove));
 
 // ================ Fallbacks ================ //
 

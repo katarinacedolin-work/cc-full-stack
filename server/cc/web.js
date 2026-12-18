@@ -12,6 +12,7 @@ require('../env').configureEnv();
 // This sets up Sentry, which needs to happen before Express is required.
 const log = require('../log');
 
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
@@ -131,6 +132,32 @@ app.get('/sell', (req, res, next) => {
 // Sharetribe's built-in emails link to these exact paths.
 app.get('/verify-email', page('auth/verify-email.html'));
 app.get('/reset-password', page('auth/reset-password.html'));
+// The privacy policy, terms and support pages. App store listings link to these. The support
+// contact comes from CC_SUPPORT_EMAIL.
+const LEGAL_UPDATED = 'December 18, 2026';
+const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const supportContact = () => {
+  const email = (process.env.CC_SUPPORT_EMAIL || '').trim();
+  return email
+    ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`
+    : 'the Help page in the app';
+};
+const legalPage = file => {
+  const template = fs.readFileSync(path.join(webDir, 'legal', file), 'utf8');
+  return (req, res) =>
+    res
+      .set('Cache-Control', 'no-cache')
+      .type('html')
+      .send(
+        template
+          .replace(/\{\{supportContact\}\}/g, supportContact())
+          .replace(/\{\{updated\}\}/g, LEGAL_UPDATED)
+      );
+};
+app.get('/privacy', legalPage('privacy.html'));
+app.get('/terms', legalPage('terms.html'));
+app.get('/support', legalPage('support.html'));
+
 // The pages' relative links still use these file names. Send them to the real paths.
 app.get('/index.html', (req, res) => res.redirect(301, '/'));
 app.get('/seller.html', (req, res) => res.redirect(301, '/sell'));
