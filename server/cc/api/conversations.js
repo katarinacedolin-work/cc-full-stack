@@ -21,6 +21,7 @@ const notifications = require('../notifications/store');
 const boards = require('../boards/store');
 const { contextTitleOf } = require('../boards/mapPost');
 const { requireUser, requireApprovedUser } = require('./requireUser');
+const safety = require('./safety');
 
 const { UUID } = types;
 
@@ -75,7 +76,11 @@ const respondWith = async (res, threadId, userId, status = 200) => {
  */
 exports.list = async (req, res) => {
   const { userId } = await requireUser(req, res);
-  const threads = await store.listFor({ userId, side: sideOf(req) });
+  const threads = await safety.withoutBlocked(
+    userId,
+    await store.listFor({ userId, side: sideOf(req) }),
+    thread => safety.otherPersonIn(thread, userId)
+  );
   const messages = await store.messagesFor(threads.map(thread => thread.id));
   res.json({
     conversations: threads.map(thread =>
@@ -223,6 +228,7 @@ exports.open = async (req, res) => {
   else if (sellerId) thread = await openDirect({ sdk, user, userId, sellerId });
   else throw httpError(400, 'nothing-to-open', 'Pick who to message first.');
   if (!thread) throw notFound();
+  await safety.assertCanMessage(thread, userId);
 
   // Having it open is what makes an empty conversation show up in this person's inbox.
   await store.markRead({ threadId: thread.id, userId });
@@ -276,6 +282,7 @@ exports.send = async (req, res) => {
   }
 
   let thread = await threadFor(req.params.id, userId);
+  await safety.assertCanMessage(thread, userId);
 
   if (thread.kind === 'order') {
     if (!thread.transaction_id) {

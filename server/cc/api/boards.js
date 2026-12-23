@@ -12,6 +12,7 @@ const store = require('../boards/store');
 const { readPost, isBoard } = require('../boards/rules');
 const { toPost } = require('../boards/mapPost');
 const { requireUser, requireApprovedUser } = require('./requireUser');
+const safety = require('./safety');
 
 // Plenty for someone posting by hand.
 const postLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 });
@@ -25,7 +26,11 @@ exports.list = async (req, res) => {
   const { userId } = await requireApprovedUser(req, res);
   const kind = String(req.query.kind || '');
   if (!isBoard(kind)) throw httpError(400, 'unknown-board', 'That board does not exist.');
-  const rows = await store.listOpen(kind);
+  const rows = await safety.withoutBlocked(
+    userId,
+    await store.listOpen(kind),
+    row => row.author_id
+  );
   res.json({ posts: rows.map(row => toPost(row, userId)) });
 };
 
