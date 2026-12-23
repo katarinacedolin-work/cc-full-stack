@@ -12,6 +12,9 @@ const {
 const { transactionLineItems } = require('../../api-util/lineItems');
 const { constructValidLineItems } = require('../../api-util/lineItemHelpers');
 const { getIntegrationSdk } = require('../integrationSdk');
+
+const MAX_REVIEW_TEXT = 1000;
+const MAX_DISPUTE_REASON = 100;
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
 const log = require('../../log');
@@ -312,6 +315,14 @@ exports.create = async (req, res) => {
   if (note) {
     params.protectedData = { customerNote: String(note).slice(0, 500) };
   }
+  if (kind === 'ticket') {
+    // The event time when the ticket was bought. A seller can edit the listing's time straight in
+    // Sharetribe afterwards, so the ticket's no-show payout is timed from this copy instead.
+    params.protectedData = {
+      ...(params.protectedData || {}),
+      eventStartsAt: listing.attributes.publicData.eventStartsAt,
+    };
+  }
 
   const commissionResponse = await fetchCommission(sdk);
   const commissionAsset = commissionResponse.data.data[0];
@@ -472,9 +483,16 @@ exports.action = async (req, res) => {
   }
 
   if (action === 'dispute') {
-    const reason = String(req.body?.reason || '').trim();
-    const message = String(req.body?.message || '').trim();
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!reason) throw httpError(400, 'reason-required', 'Pick a reason for the problem.');
+    if (reason.length > MAX_DISPUTE_REASON || message.length > MAX_REVIEW_TEXT) {
+      throw httpError(
+        400,
+        'text-too-long',
+        `Keep the reason under ${MAX_DISPUTE_REASON} and the details under ${MAX_REVIEW_TEXT} characters.`
+      );
+    }
     params.protectedData = { disputeReason: reason, disputeMessage: message };
     // A reports table lands in the safety PR; for now the dispute transition + message is enough.
     if (message) {
@@ -490,10 +508,17 @@ exports.action = async (req, res) => {
   }
 
   if (action === 'review-customer' || action === 'review-provider') {
-    const rating = Number(req.body?.rating);
-    const content = String(req.body?.content || '').trim();
-    if (!(rating >= 1 && rating <= 5)) {
+    const rating = req.body?.rating;
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       throw httpError(400, 'rating-required', 'Pick a rating from 1 to 5.');
+    }
+    if (content.length > MAX_REVIEW_TEXT) {
+      throw httpError(
+        400,
+        'review-too-long',
+        `Keep a review under ${MAX_REVIEW_TEXT} characters.`
+      );
     }
     const byCustomer = action === 'review-customer';
     const first = byCustomer

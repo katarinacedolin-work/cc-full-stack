@@ -8,6 +8,7 @@ const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
 const { ownedStoreId, storeIdsOf } = require('./stores');
 const { assertPayoutsReady } = require('./payouts');
+const { assertWithinLimit } = require('./limits');
 const {
   toCampusListing,
   toSharetribeAttrs,
@@ -55,6 +56,7 @@ const DUPLICATE_IMAGE_FIELDS = [
 ];
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_COPIED_IMAGES = 10;
 
 // Products and tickets are sold from Sharetribe stock; a service is booked by time instead.
 const usesStock = kind => kind === 'product' || kind === 'ticket';
@@ -198,7 +200,9 @@ const downloadImage = async url => {
 
 // An image id can belong to only one listing, so each photo is uploaded again.
 const copyListingImages = async (sdk, listing, included) => {
-  const urls = listingImageSourceUrls(listing, included);
+  // Each photo is downloaded into memory before it is uploaded again, so a copy takes at most
+  // the first MAX_COPIED_IMAGES photos.
+  const urls = listingImageSourceUrls(listing, included).slice(0, MAX_COPIED_IMAGES);
   if (urls.some(url => !url)) {
     throw httpError(502, 'image-copy-failed', 'Could not copy a photo from that listing.');
   }
@@ -418,6 +422,7 @@ exports.availability = async (req, res) => {
  */
 exports.create = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
+  assertWithinLimit('listingCreate', user.id.uuid);
   const fields = withEventStart(req.body || {});
   assertTitle(fields.title);
   assertDescription(fields.description);
@@ -478,6 +483,7 @@ exports.create = async (req, res) => {
  */
 exports.update = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
+  assertWithinLimit('listingUpdate', user.id.uuid);
   const fields = withEventStart(req.body || {});
   const id = asUuid(req.params.id);
   const imageIds = Array.isArray(fields.imageIds)
@@ -586,6 +592,7 @@ exports.update = async (req, res) => {
  */
 exports.duplicate = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
+  assertWithinLimit('listingDuplicate', user.id.uuid);
   const response = await sdk.ownListings.show({
     id: asUuid(req.params.id),
     ...LISTING_INCLUDE,
@@ -737,8 +744,14 @@ exports.setAwayMode = async (req, res) => {
     throw httpError(503, 'sharetribe-not-configured', 'Sharetribe keys are not set in .env yet.');
   }
 
+  // An explicit answer only. A post with no body used to mean "away off" and reopen every
+  // paused listing.
+  if (typeof req.body?.away !== 'boolean') {
+    throw httpError(400, 'away-required', 'Say whether away mode should be on or off.');
+  }
   const { sdk, user } = await requireUser(req, res);
-  const away = Boolean(req.body?.away);
+  assertWithinLimit('awayMode', user.id.uuid);
+  const away = req.body.away;
   const profile = user.attributes.profile || {};
   const undo = [];
 

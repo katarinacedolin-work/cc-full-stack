@@ -156,6 +156,15 @@ exports.signup = async (req, res) => {
     });
     await sdk.login({ username: normalized, password });
   } catch (e) {
+    // "Email address is already taken" would tell anyone which students have accounts. A taken
+    // address gets the same answer as any other refusal, pointing to sign-in and reset instead.
+    if (e.status === 409) {
+      throw httpError(
+        400,
+        'signup-failed',
+        'We could not create an account with that email. If you already have one, sign in or reset your password.'
+      );
+    }
     throw httpError(
       e.status || 400,
       'signup-failed',
@@ -207,17 +216,28 @@ const devLoginCredentials = () => ({
  *
  * @returns {boolean}
  */
-exports.devLoginEnabled = () => {
+exports.devLoginEnabled = req => {
   const { email, password } = devLoginCredentials();
-  return process.env.NODE_ENV === 'development' && Boolean(email && password);
+  return (
+    process.env.NODE_ENV === 'development' &&
+    Boolean(email && password) &&
+    (req ? isFromThisComputer(req) : true)
+  );
 };
+
+// The test sign-in is for the developer's own browser. A dev server can be reachable from the
+// local network, so a request from anywhere else is turned away. The socket address is used, not
+// req.ip, which a proxy header could change.
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const isFromThisComputer = req => LOOPBACK.has(req.socket?.remoteAddress || '');
+exports.isFromThisComputer = isFromThisComputer;
 
 /**
  * GET /api/cc/dev-login
  * Tells the sign-in screen to offer the test sign-in. A 404 (the route is not mounted) means it is off.
  */
 exports.devLoginStatus = (req, res) => {
-  res.json({ available: exports.devLoginEnabled() });
+  res.json({ available: exports.devLoginEnabled(req) });
 };
 
 /**
@@ -225,7 +245,7 @@ exports.devLoginStatus = (req, res) => {
  * Signs in as the test account from .env.
  */
 exports.devLogin = async (req, res) => {
-  if (!exports.devLoginEnabled()) {
+  if (!exports.devLoginEnabled(req)) {
     throw httpError(404, 'not-found', 'That address does not exist.');
   }
   const { email, password } = devLoginCredentials();

@@ -155,6 +155,21 @@ describe('approveSdsuUsers', () => {
     expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
   });
 
+  it('revokes permissions when an active user switches to an SDSU email they have not verified', async () => {
+    await approveSdsuUsers(
+      event('user/email_updated', {
+        email: 'someone.else@sdsu.edu',
+        emailVerified: false,
+        state: 'active',
+      })
+    );
+    expect(sdk.users.updatePermissions).toHaveBeenCalledWith({
+      id: { uuid: 'user-1' },
+      postListings: 'permission/deny',
+      initiateTransactions: 'permission/deny',
+    });
+  });
+
   it('ignores unrelated events', async () => {
     await approveSdsuUsers(event('listing/created', {}));
     expect(sdk.users.approve).not.toHaveBeenCalled();

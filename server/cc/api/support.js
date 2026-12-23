@@ -60,7 +60,7 @@ const verifiedOrderId = async ({ sdk, userId, orderId }) => {
  */
 exports.create = async (req, res) => {
   const { sdk, user, userId } = await requireUser(req, res);
-  const message = String(req.body?.message || '').trim();
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!message) throw httpError(400, 'message-required', 'Tell us a little about what happened.');
   if (message.length > MAX_MESSAGE_LENGTH) {
     throw httpError(
@@ -83,7 +83,7 @@ exports.create = async (req, res) => {
     userId,
     userName: displayNameOf(user),
     userEmail: user.attributes?.email || '',
-    topic: String(req.body?.topic || '')
+    topic: (typeof req.body?.topic === 'string' ? req.body.topic : '')
       .trim()
       .slice(0, MAX_TOPIC_LENGTH),
     message,

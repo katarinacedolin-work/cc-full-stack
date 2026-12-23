@@ -25,6 +25,18 @@ const { requireUser, requireApprovedUser } = require('./requireUser');
 const { UUID } = types;
 
 const MAX_MESSAGE_LENGTH = 2000;
+// New conversations one student can start in a day. Replies and reopening are not counted.
+const MAX_NEW_CONVERSATIONS_PER_DAY = 40;
+
+const assertCanStartConversation = async userId => {
+  if ((await store.startedToday(userId)) >= MAX_NEW_CONVERSATIONS_PER_DAY) {
+    throw httpError(
+      429,
+      'too-many-conversations',
+      'You have started a lot of conversations today. Try again tomorrow.'
+    );
+  }
+};
 
 // The kind of conversation each kind of board post starts.
 const THREAD_KIND = { job: 'job', housing: 'housing', ticket: 'ticket-post' };
@@ -107,6 +119,7 @@ const openForListing = async ({ sdk, user, userId, listingId }) => {
   }
   const existing = await store.findForListing({ listingId: listing.id.uuid, starterId: userId });
   if (existing) return existing;
+  await assertCanStartConversation(userId);
 
   const author = (response.data.included || []).find(
     entity => entity.type === 'user' && entity.id.uuid === authorId
@@ -120,6 +133,18 @@ const openForListing = async ({ sdk, user, userId, listingId }) => {
     ownerId: authorId,
     ownerName: displayNameOf(author),
   });
+};
+
+// Whether a student has a store or a published listing, which is what makes them a seller.
+const sellsSomething = async (sdk, other) => {
+  const stores = other.attributes?.profile?.publicData?.stores;
+  if (Array.isArray(stores) && stores.length > 0) return true;
+  try {
+    const response = await sdk.listings.query({ authorId: other.id, perPage: 1 });
+    return (response.data.data || []).length > 0;
+  } catch (e) {
+    return false;
+  }
 };
 
 const openDirect = async ({ sdk, user, userId, sellerId }) => {
@@ -139,16 +164,21 @@ const openDirect = async ({ sdk, user, userId, sellerId }) => {
   }
   if (other.attributes?.banned || other.attributes?.deleted) throw missing;
 
-  return (
-    (await store.findDirect(userId, other.id.uuid)) ||
-    store.create({
-      kind: 'direct',
-      starterId: userId,
-      starterName: displayNameOf(user),
-      ownerId: other.id.uuid,
-      ownerName: displayNameOf(other),
-    })
-  );
+  const existing = await store.findDirect(userId, other.id.uuid);
+  if (existing) return existing;
+  // A new direct conversation is only for reaching a seller. Account ids are on every listing,
+  // so without this anyone could write to any student.
+  if (!(await sellsSomething(sdk, other))) {
+    throw httpError(403, 'not-a-seller', 'You can message students about what they sell.');
+  }
+  await assertCanStartConversation(userId);
+  return store.create({
+    kind: 'direct',
+    starterId: userId,
+    starterName: displayNameOf(user),
+    ownerId: other.id.uuid,
+    ownerName: displayNameOf(other),
+  });
 };
 
 // A conversation about a post is between its author and the student who answered it.
@@ -156,8 +186,13 @@ const openForPost = async ({ user, userId, postId }) => {
   const post = await boards.findOpen(postId);
   if (!post) throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
   if (post.author_id === userId) throw httpError(400, 'own-post', 'This is your own post.');
+  const kind = THREAD_KIND[post.kind];
+  // Answering the same post again goes back to that conversation instead of starting another.
+  const existing = await store.findForPost({ kind, postId: post.id, starterId: userId });
+  if (existing) return existing;
+  await assertCanStartConversation(userId);
   return store.create({
-    kind: THREAD_KIND[post.kind],
+    kind,
     contextId: String(post.id),
     contextTitle: contextTitleOf(post),
     starterId: userId,
@@ -227,7 +262,7 @@ const startInquiry = async (sdk, thread) => {
  */
 exports.send = async (req, res) => {
   const { sdk, userId } = await requireApprovedUser(req, res);
-  const text = String(req.body?.text || '').trim();
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!text) throw httpError(400, 'message-required', 'Write a message first.');
   if (text.length > MAX_MESSAGE_LENGTH) {
     throw httpError(

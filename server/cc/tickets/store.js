@@ -198,9 +198,14 @@ exports.dueForCompletion = async (limit = 25) => {
  */
 exports.updateEvent = ({ listingId, listingTitle, eventStartsAt }) =>
   db.query(
-    `update tickets set listing_title = $2, event_starts_at = $3
+    // The event time only ever moves later. A seller can edit the listing straight in Sharetribe,
+    // and moving the event into the past would otherwise pay out every unscanned ticket at once.
+    `update tickets
+     set listing_title = $2,
+         event_starts_at = greatest(event_starts_at, $3::timestamptz)
      where listing_id = $1
-       and (listing_title is distinct from $2 or event_starts_at is distinct from $3)`,
+       and (listing_title is distinct from $2
+            or $3::timestamptz > coalesce(event_starts_at, '-infinity'::timestamptz))`,
     [listingId, listingTitle, eventStartsAt]
   );
 

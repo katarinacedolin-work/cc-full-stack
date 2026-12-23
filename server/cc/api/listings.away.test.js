@@ -160,7 +160,9 @@ describe('listings.setAwayMode', () => {
 
   it('reopens a listing when its away flag cannot be saved', async () => {
     const res = mockRes();
-    sdk.ownListings.query.mockResolvedValue(page([listing('a', { kind: 'service', spot: 'library' })]));
+    sdk.ownListings.query.mockResolvedValue(
+      page([listing('a', { kind: 'service', spot: 'library' })])
+    );
     sdk.ownListings.update.mockRejectedValueOnce(new Error('flag failed'));
 
     await expect(listings.setAwayMode({ body: { away: true } }, res)).rejects.toMatchObject({
@@ -204,6 +206,16 @@ describe('listings.setAwayMode', () => {
       message: 'Away mode did not finish. Check your listings and try again.',
     });
     expect(res.json).not.toHaveBeenCalled();
+  });
+
+  it('refuses a request that does not say true or false, instead of turning away mode off', async () => {
+    for (const body of [undefined, {}, { away: 'false' }, { away: 0 }]) {
+      await expect(listings.setAwayMode({ body }, mockRes())).rejects.toMatchObject({
+        status: 400,
+        code: 'away-required',
+      });
+    }
+    expect(getSdk).not.toHaveBeenCalled();
   });
 
   it('does not call Sharetribe when keys are not configured', async () => {

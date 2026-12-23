@@ -150,7 +150,20 @@
   },
   "resolutions": {
     "moment": "^2.31.0",
-    "@babel/helper-compilation-targets/lru-cache": "5.1.1"
+    "@babel/helper-compilation-targets/lru-cache": "5.1.1",
+    "axios": "^1.22.0",
+    "follow-redirects": "^1.16.3",
+    "cross-spawn": "^7.1.1",
+    "**/find-yarn-workspace-root/micromatch": "^4.0.8",
+    "braces": "^3.0.3",
+    "**/micromatch/picomatch": "^2.3.2",
+    "**/anymatch/picomatch": "^2.3.2",
+    "**/readdirp/picomatch": "^2.3.2",
+    "**/normalize-package-data/semver": "^5.7.3",
+    "**/jsonwebtoken/semver": "^7.8.6",
+    "**/react-router/path-to-regexp": "^1.9.0",
+    "**/patch-package/semver": "^7.8.6",
+    "**/patch-package/yaml": "^2.8.3"
   },
   "jest": {
     "roots": [

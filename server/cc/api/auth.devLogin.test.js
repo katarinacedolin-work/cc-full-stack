@@ -7,6 +7,8 @@ jest.mock('../../api-util/sdk', () => ({
 const { getSdk, createCookieTokenStore } = require('../../api-util/sdk');
 const { devLogin, devLoginEnabled } = require('./auth');
 
+const fromHere = { body: {}, socket: { remoteAddress: '127.0.0.1' } };
+
 const mockRes = () => ({
   status: jest.fn().mockReturnThis(),
   json: jest.fn().mockReturnThis(),
@@ -56,7 +58,7 @@ describe('dev login', () => {
     });
     const res = mockRes();
 
-    await devLogin({ body: {} }, res);
+    await devLogin(fromHere, res);
 
     expect(login).toHaveBeenCalledWith({ username: 'tester@sdsu.edu', password: 'correct horse' });
     expect(res.json).toHaveBeenCalledWith({
@@ -64,10 +66,17 @@ describe('dev login', () => {
     });
   });
 
+  it('turns away a request from another computer on the network', async () => {
+    const fromNetwork = { body: {}, socket: { remoteAddress: '192.168.1.20' } };
+    await expect(devLogin(fromNetwork, mockRes())).rejects.toMatchObject({ status: 404 });
+    expect(devLoginEnabled(fromNetwork)).toBe(false);
+    expect(devLoginEnabled(fromHere)).toBe(true);
+  });
+
   it('explains which settings to check when Sharetribe rejects the credentials', async () => {
     getSdk.mockReturnValue({ login: jest.fn().mockRejectedValue({ status: 401 }) });
 
-    await expect(devLogin({ body: {} }, mockRes())).rejects.toMatchObject({
+    await expect(devLogin(fromHere, mockRes())).rejects.toMatchObject({
       status: 401,
       code: 'dev-login-failed',
     });
@@ -78,7 +87,7 @@ describe('dev login', () => {
     const login = jest.fn();
     getSdk.mockReturnValue({ login });
 
-    await expect(devLogin({ body: {} }, mockRes())).rejects.toMatchObject({ status: 404 });
+    await expect(devLogin(fromHere, mockRes())).rejects.toMatchObject({ status: 404 });
     expect(login).not.toHaveBeenCalled();
   });
 });

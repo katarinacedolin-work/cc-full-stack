@@ -49,7 +49,7 @@ const requireCampusVerified = async (req, res, next) => {
   } catch (e) {
     const known = Number.isInteger(e.status) && e.status >= 400 && Boolean(e.code);
     if (!known || e.status >= 500) {
-      console.error(e);
+      console.error(require('./log').printable(e));
     }
     const status = known ? e.status : 500;
     const code = known ? e.code : 'server-error';

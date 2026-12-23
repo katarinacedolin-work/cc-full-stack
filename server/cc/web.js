@@ -23,7 +23,6 @@ const passport = require('passport');
 
 const auth = require('../auth');
 const apiRouter = require('../apiRouter');
-const { generateCSPNonce, csp } = require('../csp');
 const ccApiRouter = require('./api');
 const db = require('./db');
 const { requireEnv } = require('./env');
@@ -43,23 +42,55 @@ const redirectSSL =
     ? process.env.SERVER_SHARETRIBE_REDIRECT_SSL
     : process.env.REACT_APP_SHARETRIBE_USING_SSL;
 const TRUST_PROXY = process.env.SERVER_SHARETRIBE_TRUST_PROXY || null;
+// The content security policy is on by default. REACT_APP_CSP=report only reports violations,
+// and CC_CSP=off turns it off (for debugging only).
 const CSP = process.env.REACT_APP_CSP;
 const cspReportUrl = '/csp-report';
-const cspEnabled = CSP === 'block' || CSP === 'report';
+const cspEnabled = process.env.CC_CSP !== 'off';
+const cspReportOnly = CSP === 'report';
+
+// What Campus Connect pages load: their own files, Stripe for payments, and photos from
+// Sharetribe's image CDN. No inline scripts. Inline styles are allowed because the pages set
+// widths and colors with style attributes.
+const CC_CSP_DIRECTIVES = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'", 'https://js.stripe.com', 'https://*.js.stripe.com'],
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+  fontSrc: ["'self'", 'data:'],
+  connectSrc: ["'self'", 'https://api.stripe.com', 'https://*.stripe.com'],
+  frameSrc: ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'],
+  objectSrc: ["'none'"],
+  baseUri: ["'self'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'self'"],
+  reportUri: [cspReportUrl],
+};
+
+// Template API routes that Campus Connect pages use. The others (privileged checkout and
+// transitions, line items, account deletion, login-as) skip Campus Connect's own order checks,
+// so this server does not offer them.
+const TEMPLATE_API_PATHS = new Set(['/auth/google', '/auth/google/callback']);
 
 const app = express();
 
 // ================ Security and transport ================ //
 
-// CSP is added separately below, when it is turned on.
-app.use(helmet({ contentSecurityPolicy: false, referrerPolicy: { policy: 'origin' } }));
+app.use(
+  helmet({
+    contentSecurityPolicy: cspEnabled
+      ? { useDefaults: false, directives: CC_CSP_DIRECTIVES, reportOnly: cspReportOnly }
+      : false,
+    referrerPolicy: { policy: 'origin' },
+  })
+);
 
 if (cspEnabled) {
-  app.use(generateCSPNonce);
   // The browser reports a policy violation by posting JSON to the report URL.
-  app.use(bodyParser.json({ type: ['json', 'application/csp-report'] }));
-  // In 'report' mode violations are only reported; in 'block' mode they are also blocked.
-  app.use((req, res, next) => csp(cspReportUrl, CSP === 'report')(req, res, next));
+  app.use(
+    cspReportUrl,
+    bodyParser.json({ type: ['json', 'application/csp-report'], limit: '20kb' })
+  );
 
   const reportValue = (req, key) => req.body?.['csp-report']?.[key] || key;
   app.post(cspReportUrl, (req, res) => {
@@ -76,8 +107,11 @@ if (redirectSSL === 'true') {
 
 // Behind a reverse proxy such as Render's, set SERVER_SHARETRIBE_TRUST_PROXY to 'true'.
 // https://expressjs.com/en/guide/behind-proxies.html
+// 'true' trusts one proxy hop. Trusting every hop would read the client's address from the
+// left end of X-Forwarded-For, which the client writes itself, and let anyone dodge the sign-in
+// rate limits. Give a number for more hops.
 if (TRUST_PROXY === 'true') {
-  app.enable('trust proxy');
+  app.set('trust proxy', 1);
 } else if (TRUST_PROXY === 'false') {
   app.disable('trust proxy');
 } else if (TRUST_PROXY !== null) {
@@ -86,6 +120,22 @@ if (TRUST_PROXY === 'true') {
 
 app.use(compression());
 app.use(cookieParser());
+
+// The Sharetribe SDK and the Google sign-in code set their cookies without SameSite, and the
+// sign-in token could be read by any script on the page. Campus Connect pages never read the
+// tokens, so they are HttpOnly, and every cookie is SameSite=Lax so other sites can't send them
+// along with a form post.
+const SECRET_COOKIE = /^st-.+-token$|^st-idp-token$/;
+app.use((req, res, next) => {
+  const setCookie = res.cookie.bind(res);
+  res.cookie = (name, value, options = {}) =>
+    setCookie(name, value, {
+      sameSite: 'lax',
+      ...options,
+      ...(SECRET_COOKIE.test(name) ? { httpOnly: true } : {}),
+    });
+  next();
+});
 
 // For the hosting platform's health check, so it comes before the password below. The site
 // still mostly works without Postgres, so a database outage is reported but isn't a failure.
@@ -109,7 +159,12 @@ app.use(passport.initialize());
 
 // The more specific path has to come first.
 app.use('/api/cc', ccApiRouter);
-app.use('/api', apiRouter);
+app.use('/api', (req, res, next) =>
+  TEMPLATE_API_PATHS.has(req.path) ? apiRouter(req, res, next) : next()
+);
+app.use('/api', (req, res) =>
+  res.status(404).json({ error: { code: 'not-found', message: 'That address does not exist.' } })
+);
 
 // ================ Frontend ================ //
 

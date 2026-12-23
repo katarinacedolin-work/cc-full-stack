@@ -241,6 +241,54 @@
           "SDSU shuttle · 2 pools"
         ]
       ]
+    },
+    {
+      "id": "apt-m-at-college",
+      "title": "M@College",
+      "kicker": "5030 College Ave · 92115",
+      "meta": "2, 3 & 4 bedroom floor plans",
+      "price": "From about $1,479–$2,154/mo",
+      "accent": "sky",
+      "emoji": "🎓",
+      "summary": "SDSU-affiliated student apartments two blocks from campus on College Avenue. Furnished 2 to 4 bedroom homes with private bathrooms, full kitchens, and in-unit laundry. Living here can meet the sophomore residency requirement—lease through SDSU Housing or directly with the building.",
+      "facts": [
+        [
+          "Where",
+          "5030 College Ave, 92115"
+        ],
+        [
+          "Walk",
+          "About 6 minutes to Aztec Student Union"
+        ],
+        [
+          "Homes",
+          "2–4 bedrooms, furnished · In-unit W/D"
+        ]
+      ]
+    },
+    {
+      "id": "apt-prisma",
+      "title": "Prisma",
+      "kicker": "5541 Lindo Paseo · 92115",
+      "meta": "4 bedroom floor plans",
+      "price": "About $899–$1,629/mo",
+      "accent": "butter",
+      "emoji": "🔷",
+      "summary": "Boutique student housing one block from SDSU. Eight 4-bedroom, 2-bath apartments with private or shared rooms, full kitchens, living rooms, and in-unit washer and dryer. Utilities included; check current single and double rates when you tour.",
+      "facts": [
+        [
+          "Where",
+          "5541 Lindo Paseo, 92115"
+        ],
+        [
+          "Walk",
+          "About 1 block to campus"
+        ],
+        [
+          "Homes",
+          "4 bed / 2 bath · Utilities included"
+        ]
+      ]
     }
   ],
   "agents": [],

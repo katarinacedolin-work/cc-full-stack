@@ -217,4 +217,19 @@ maybe('ticket store', () => {
     expect(ticket.listing_title).toBe('Winter showcase');
     expect(ticket.event_starts_at).toEqual(startsAt);
   });
+
+  it('never moves the event earlier, so a seller cannot bring the payout forward', async () => {
+    const listingId = id('pulled-forward');
+    const startsAt = new Date('2027-03-01T03:00:00Z');
+    await store.issue(order('pulled-forward', { listingId, eventStartsAt: startsAt }));
+    await store.updateEvent({
+      listingId,
+      listingTitle: 'Spring showcase',
+      eventStartsAt: new Date('2020-01-01T00:00:00Z'),
+    });
+
+    const ticket = await store.findByTransaction(id('pulled-forward'));
+    expect(ticket.listing_title).toBe('Spring showcase');
+    expect(ticket.event_starts_at).toEqual(startsAt);
+  });
 });

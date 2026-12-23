@@ -248,9 +248,12 @@ exports.toCampusListing = (listing, included = []) => {
     initials: initialsOf(sellerName),
     sellerId: author?.id?.uuid || '',
     storeId: publicData.storeId || null,
-    rating: publicData.rating != null ? String(publicData.rating) : 'New',
-    reviews: Number(publicData.reviews) || 0,
-    completed: Number(publicData.completed) || 0,
+    // Nothing on this marketplace writes ratings yet, and a seller can write any publicData
+    // straight to Sharetribe. Showing those values would let a seller rate their own listing,
+    // so these stay empty until reviews are counted from completed orders.
+    rating: 'New',
+    reviews: 0,
+    completed: 0,
     campus: 'SDSU',
     verified: true,
     status: statusFromSharetribe(attrs.state),
@@ -359,10 +362,12 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD', ownedStoreIds } = {}) =
  * @returns {string} the transaction process its orders and questions go through
  */
 exports.processAliasFor = listing => {
+  // Sellers can write their own publicData straight to Sharetribe, so the saved
+  // transactionProcessAlias is never trusted. The kind picks the process, and the checkout runs
+  // that kind's rules, so a product can't be sold through the ticket process to skip the buyer's
+  // receipt and dispute steps.
   const publicData = listing.attributes?.publicData || {};
-  return (
-    publicData.transactionProcessAlias || PROCESS_ALIAS[publicData.kind] || PROCESS_ALIAS.product
-  );
+  return PROCESS_ALIAS[publicData.kind] || PROCESS_ALIAS.product;
 };
 
 exports.accentOf = accentOf;

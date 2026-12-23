@@ -96,7 +96,17 @@ exports.updateSettings = async (req, res) => {
 // cookie, which is checked with Sharetribe as usual.
 const configuredSecret = process.env.SHARETRIBE_SDK_CLIENT_SECRET;
 // The placeholder from .env-template is public knowledge, so it can't sign anything.
-const SECRET = configuredSecret && configuredSecret !== 'change-me' ? configuredSecret : '';
+// The keys get a secret of their own, CC_CHANGES_SECRET. Without it, one is derived from the
+// client secret, so a key is never signed with the client secret itself.
+const baseSecret =
+  process.env.CC_CHANGES_SECRET ||
+  (configuredSecret && configuredSecret !== 'change-me' ? configuredSecret : '');
+const SECRET = baseSecret
+  ? crypto
+      .createHmac('sha256', baseSecret)
+      .update('cc-changes-key')
+      .digest('hex')
+  : '';
 
 // Long enough for a few polls (every 20 seconds), short enough that a leaked key is of little use.
 const KEY_LIFETIME_MS = 60 * 1000;

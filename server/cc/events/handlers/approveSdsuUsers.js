@@ -59,8 +59,10 @@ module.exports = async event => {
     return;
   }
 
+  // Selling and buying need a verified SDSU email. That covers a student who switches to another
+  // address, @sdsu.edu or not, until they verify it. Verifying gives the rights back below.
   if (
-    !isSdsuEmail(email) &&
+    (!isSdsuEmail(email) || !emailVerified) &&
     state === 'active' &&
     !listingAndOrdersDenied(user.attributes?.permissions)
   ) {

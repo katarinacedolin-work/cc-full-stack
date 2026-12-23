@@ -13,6 +13,28 @@ const { UUID } = types;
 
 const COMPLETE = 'transition/operator-complete';
 
+const timeOf = value => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isFinite(time) ? time : null;
+};
+
+/**
+ * The event time a ticket pays out from. The time saved with the order at checkout can't be
+ * edited by the seller. The listing's time can, so it only counts when it is later, such as a
+ * postponed event. Moving an event earlier never brings the payout forward.
+ *
+ * @param {string} [savedAtCheckout]
+ * @param {string} [onListing]
+ * @returns {string|null} ISO time
+ */
+const laterOf = (savedAtCheckout, onListing) => {
+  const saved = timeOf(savedAtCheckout);
+  const listed = timeOf(onListing);
+  if (saved == null) return listed == null ? null : new Date(listed).toISOString();
+  return new Date(listed != null && listed > saved ? listed : saved).toISOString();
+};
+exports.laterOf = laterOf;
+
 /**
  * Issues the ticket for a paid order. Safe to run again for the same order.
  *
@@ -34,6 +56,10 @@ exports.issueFor = async (tx, included = [], { voided = false } = {}) => {
 
   const listing = find(listingRef);
   const profile = find(customerRef)?.attributes?.profile || {};
+  const eventStartsAt = laterOf(
+    tx.attributes?.protectedData?.eventStartsAt,
+    listing?.attributes?.publicData?.eventStartsAt
+  );
   return store.issue({
     transactionId: tx.id.uuid,
     listingId: listingRef.id.uuid,
@@ -41,7 +67,7 @@ exports.issueFor = async (tx, included = [], { voided = false } = {}) => {
     buyerId: customerRef.id.uuid,
     buyerName: profile.displayName || '',
     listingTitle: listing?.attributes?.title || '',
-    eventStartsAt: listing?.attributes?.publicData?.eventStartsAt || null,
+    eventStartsAt,
     voided,
   });
 };

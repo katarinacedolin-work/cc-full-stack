@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth').OAuth2Strategy;
 const loginWithIdp = require('./loginWithIdp');
@@ -50,8 +51,8 @@ const verifyCallback = (req, accessToken, refreshToken, rawReturn, profile, done
   const idpToken = rawReturn.id_token;
 
   const { email, email_verified, given_name, family_name } = profile._json;
-  const state = req.query.state;
-  const queryParams = JSON.parse(state);
+  // The callback has already checked that state parses and carries this browser's nonce.
+  const queryParams = parseState(req.query.state) || {};
 
   const { from, defaultReturn, defaultConfirm, userType } = queryParams;
 
@@ -87,6 +88,36 @@ if (googleConfigured) {
   passport.use(new GoogleStrategy(strategyOptions, verifyCallback));
 }
 
+// A random value tied to this browser travels inside the OAuth state and in a short-lived
+// cookie. The callback only goes on when both match, so another site can't finish a Google
+// sign-in in this browser with an account of its own choosing.
+const STATE_COOKIE = 'st-oauth-state';
+const STATE_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.REACT_APP_SHARETRIBE_USING_SSL === 'true',
+  maxAge: 10 * 60 * 1000,
+};
+
+const parseState = value => {
+  try {
+    const parsed = JSON.parse(String(value || ''));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const sameNonce = (a, b) => {
+  const given = Buffer.from(String(a || ''));
+  const expected = Buffer.from(String(b || ''));
+  return (
+    given.length > 0 && given.length === expected.length && crypto.timingSafeEqual(given, expected)
+  );
+};
+exports.parseState = parseState;
+exports.sameNonce = sameNonce;
+
 const redirectGoogleNotConfigured = res => {
   const base = (rootUrl || '').replace(/\/$/, '');
   return res.redirect(`${base}/?authError=not-configured`);
@@ -113,7 +144,9 @@ exports.authenticateGoogle = (req, res, next) => {
     ...(userType ? { userType } : {}),
   };
 
-  const paramsAsString = JSON.stringify(params);
+  const nonce = crypto.randomBytes(16).toString('hex');
+  res.cookie(STATE_COOKIE, nonce, STATE_COOKIE_OPTIONS);
+  const paramsAsString = JSON.stringify({ ...params, nonce });
 
   // Do not pass `hd`: SDSU email is Microsoft-hosted; students sign in with a personal
   // Google account that uses their @sdsu.edu address.
@@ -144,6 +177,14 @@ exports.authenticateGoogleCallback = (req, res, next) => {
   // store the user data into session. In our case however, we use the SDK to manage sessions.
   // Therefore, we provide an additional session management function here, that is called from the
   // `verifyCallback` fn.
+  const state = parseState(req.query.state);
+  const expected = req.cookies?.[STATE_COOKIE];
+  res.clearCookie(STATE_COOKIE, { ...STATE_COOKIE_OPTIONS, maxAge: undefined });
+  if (!state || !sameNonce(state.nonce, expected)) {
+    const base = (rootUrl || '').replace(/\/$/, '');
+    return res.redirect(`${base}/?authError=1`);
+  }
+
   const sessionFn = (err, user) => loginWithIdp(err, user, req, res, clientID, 'google');
 
   passport.authenticate('google', sessionFn)(req, res, next);

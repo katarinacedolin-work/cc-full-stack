@@ -25,6 +25,51 @@ const support = require('./support');
 
 const router = express.Router();
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const originOf = url => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a request that changes something came from a Campus Connect page. Browsers mark
+ * requests from other sites with Sec-Fetch-Site and Origin. A form on another site can still
+ * post to this API with the user's cookies, and a post with no body (sign out, away mode off)
+ * needs nothing else. Requests without either header come from outside a browser and carry no
+ * cookies of the user's unless that tool was given them.
+ *
+ * @param {Object} req Express request
+ * @returns {boolean}
+ */
+const isSameSiteRequest = req => {
+  if (SAFE_METHODS.has(req.method)) return true;
+  const fetchSite = req.get('sec-fetch-site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false;
+  const origin = req.get('origin');
+  if (!origin) return true;
+  const allowed = [
+    originOf(`${req.protocol}://${req.get('host')}`),
+    originOf(process.env.REACT_APP_MARKETPLACE_ROOT_URL || ''),
+  ];
+  return allowed.includes(origin);
+};
+
+router.use((req, res, next) => {
+  // Answers here are about the signed-in student. Never keep them in a shared cache.
+  res.set('Cache-Control', 'no-store');
+  if (!isSameSiteRequest(req)) {
+    res.status(403).json({
+      error: { code: 'cross-site', message: 'That request has to come from Campus Connect.' },
+    });
+    return;
+  }
+  next();
+});
+
 router.use(express.json({ limit: '2mb' }));
 
 // ================ Auth ================ //
@@ -190,5 +235,6 @@ router.use((err, req, res, next) => {
 });
 
 router.describeError = describeError;
+router.isSameSiteRequest = isSameSiteRequest;
 
 module.exports = router;

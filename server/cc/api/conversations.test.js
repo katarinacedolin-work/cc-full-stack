@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const { requireUser, requireApprovedUser } = require('./requireUser');
 const conversations = require('./conversations');
+const boards = require('../boards/store');
 const notifications = require('../notifications/store');
 const notifyEvents = require('../events/handlers/notifyEvents');
 
@@ -58,6 +59,10 @@ const fakeSdk = () => ({
       if (id.uuid !== LISTING) throw Object.assign(new Error('not found'), { status: 404 });
       return { data: { data: listing, included: [PEOPLE[SELLER]] } };
     }),
+    // Only SELLER has a listing, which is what lets other students message them directly.
+    query: jest.fn(async ({ authorId }) => ({
+      data: { data: authorId.uuid === SELLER ? [listing] : [] },
+    })),
   },
   users: {
     show: jest.fn(async ({ id }) => {
@@ -118,6 +123,7 @@ maybe('conversation routes', () => {
     ]);
     await db.query('delete from notifications where user_id = any($1)', [people]);
     await db.query('delete from user_activity where user_id = any($1)', [people]);
+    await db.query('delete from board_posts where author_id = any($1)', [people]);
     await db.close();
   });
 
@@ -329,5 +335,33 @@ maybe('conversation routes', () => {
     const fromSeller = await call(conversations.open, SELLER, { body: { sellerId: STRANGER } });
     expect(fromSeller.conversation.id).toBe(opened.conversation.id);
     expect(fromSeller.conversation.messages).toHaveLength(1);
+  });
+
+  it('only starts a direct conversation with a student who sells something', async () => {
+    // BUYER has no store or listing, so STRANGER can't write to them out of nowhere.
+    await expect(
+      call(conversations.open, STRANGER, { body: { sellerId: BUYER } })
+    ).rejects.toMatchObject({ status: 403, code: 'not-a-seller' });
+  });
+
+  it('refuses a message that is not text instead of sending [object Object]', async () => {
+    for (const text of [{ a: 1 }, ['hi'], 42, true]) {
+      await expect(
+        call(conversations.send, BUYER, { params: { id: conversationId }, body: { text } })
+      ).rejects.toMatchObject({ status: 400, code: 'message-required' });
+    }
+  });
+
+  it('goes back to the same conversation when a post is answered twice', async () => {
+    const post = await boards.create({
+      kind: 'job',
+      authorId: SELLER,
+      authorName: 'Seller',
+      title: 'Help moving boxes',
+      days: 7,
+    });
+    const first = await call(conversations.open, BUYER, { body: { postId: post.id } });
+    const second = await call(conversations.open, BUYER, { body: { postId: post.id } });
+    expect(second.conversation.id).toBe(first.conversation.id);
   });
 });

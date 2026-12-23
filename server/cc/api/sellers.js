@@ -12,6 +12,7 @@ const { normalizeEmail } = require('../auth/sdsu');
 const { displayNameOf, initialsOf, accentFor } = require('../people');
 const { isRemovedListing } = require('../listings/mapListing');
 const { storeIdsOf } = require('./stores');
+const { assertWithinLimit } = require('./limits');
 
 const { UUID } = types;
 
@@ -20,7 +21,10 @@ const RESPONSE_GOALS = ['under an hour', 'a few hours', 'same day', 'a day'];
 
 const MAX_SELLERS_PER_REQUEST = 100;
 
-const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+const clean = value =>
+  String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
  * The public seller card for a Sharetribe user. Listings and stores can only be created by campus-verified
@@ -55,11 +59,13 @@ const toSeller = user => {
 const cleanProfile = body => {
   const name = clean(body.name);
   if (!name) throw httpError(400, 'name-required', 'Add a name.');
-  if (name.length > 48) throw httpError(400, 'name-too-long', 'Keep your name under 48 characters.');
+  if (name.length > 48)
+    throw httpError(400, 'name-too-long', 'Keep your name under 48 characters.');
 
   const handle = clean(body.handle).replace(/^@?/, '@');
   if (handle.length < 2) throw httpError(400, 'handle-required', 'Add a handle.');
-  if (handle.length > 32) throw httpError(400, 'handle-too-long', 'Keep your handle under 32 characters.');
+  if (handle.length > 32)
+    throw httpError(400, 'handle-too-long', 'Keep your handle under 32 characters.');
 
   const response = clean(body.response);
   if (response && !RESPONSE_GOALS.includes(response)) {
@@ -70,7 +76,9 @@ const cleanProfile = body => {
     name,
     handle,
     campus: clean(body.campus).slice(0, 80),
-    bio: String(body.bio ?? '').trim().slice(0, 280),
+    bio: String(body.bio ?? '')
+      .trim()
+      .slice(0, 280),
     response,
   };
 };
@@ -157,6 +165,7 @@ exports.show = async (req, res) => {
  */
 exports.update = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
+  assertWithinLimit('profileSave', user.id.uuid);
   const fields = cleanProfile(req.body || {});
   const publicData = {
     ...(user.attributes?.profile?.publicData || {}),

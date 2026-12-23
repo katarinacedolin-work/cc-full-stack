@@ -67,8 +67,9 @@ describe('toCampusListing', () => {
       initials: 'NW',
       sellerId: 'user-1',
       storeId: 'store-1',
-      rating: '4.9',
-      reviews: 11,
+      // Ratings a seller writes into publicData are not shown.
+      rating: 'New',
+      reviews: 0,
       status: 'active',
       verified: true,
       campus: 'SDSU',

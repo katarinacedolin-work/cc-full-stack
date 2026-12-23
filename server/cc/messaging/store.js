@@ -42,6 +42,33 @@ exports.findForListing = async ({ listingId, starterId }) => {
 };
 
 /**
+ * The conversation one student started about a board post, if they already have one.
+ */
+exports.findForPost = async ({ kind, postId, starterId }) => {
+  const { rows } = await db.query(
+    `select * from threads
+     where kind = $1 and context_id = $2 and starter_id = $3 and not hidden
+     order by last_message_at desc
+     limit 1`,
+    [kind, String(postId), starterId]
+  );
+  return rows[0] || null;
+};
+
+/**
+ * How many conversations this student started in the last day. Counted in the database, so the
+ * daily cap holds across restarts and across server instances.
+ */
+exports.startedToday = async starterId => {
+  const { rows } = await db.query(
+    `select count(*)::int as n from threads
+     where starter_id = $1 and created_at > now() - interval '1 day'`,
+    [starterId]
+  );
+  return rows[0]?.n || 0;
+};
+
+/**
  * The conversation two people have that isn't about a listing, whoever started it.
  */
 exports.findDirect = async (userId, otherId) => {

@@ -6,6 +6,7 @@ const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
 const { accentOf, emojiOf } = require('../listings/mapListing');
+const { assertWithinLimit } = require('./limits');
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
@@ -57,14 +58,47 @@ exports.ownedStoreId = (user, storeId) => {
   return id;
 };
 
+const readText = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+
+/**
+ * The store as buyers see it. Stores live in the seller's profile publicData, which the seller can
+ * also write straight to Sharetribe. So only known fields are passed on, as text of the allowed
+ * length, and the numbers that should be earned (sales, rating, reviews) are never read from it.
+ */
 const toStore = (store, seller) => {
   const profile = seller?.attributes?.profile || {};
+  const policies =
+    store.policies && typeof store.policies === 'object' && !Array.isArray(store.policies)
+      ? store.policies
+      : {};
   return {
-    ...store,
+    id: String(store.id),
+    name: readText(store.name, LIMITS.name),
+    handle: readText(store.handle, LIMITS.handle + 1),
+    tagline: readText(store.tagline, LIMITS.tagline),
+    announcement: readText(store.announcement, LIMITS.announcement),
+    about: readText(store.about, LIMITS.about),
+    policies: POLICY_KEYS.reduce((next, key) => {
+      if (typeof policies[key] === 'string') next[key] = policies[key].slice(0, LIMITS.policy);
+      return next;
+    }, {}),
+    collections: (Array.isArray(store.collections) ? store.collections : [])
+      .filter(collection => collection && typeof collection.name === 'string')
+      .slice(0, LIMITS.collections)
+      .map(collection => ({
+        name: collection.name.slice(0, LIMITS.collectionName),
+        listingIds: Array.isArray(collection.listingIds)
+          ? collection.listingIds.filter(id => typeof id === 'string').slice(0, 500)
+          : [],
+      })),
     emoji: emojiOf(store.emoji, '✦'),
     accent: accentOf(store.accent, 'cobalt'),
-    sellerId: seller?.id?.uuid || store.sellerId,
-    sellerName: profile.displayName || store.sellerName || '',
+    sales: 0,
+    rating: 'New',
+    reviews: 0,
+    reviewsSample: [],
+    sellerId: seller?.id?.uuid || '',
+    sellerName: profile.displayName || '',
   };
 };
 
@@ -215,6 +249,7 @@ const blankStore = id => ({
  */
 exports.upsert = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
+  assertWithinLimit('storeSave', user.id.uuid);
   const body = req.body || {};
   const id = req.params.id;
   const existing = storesOf(user);

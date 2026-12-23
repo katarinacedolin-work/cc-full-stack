@@ -20,6 +20,13 @@ describe('isRelativePath()', () => {
     expect(isRelativePath('')).toBe(false);
     expect(isRelativePath(null)).toBe(false);
   });
+
+  it('rejects a backslash, which browsers read as a slash', () => {
+    expect(isRelativePath('/\\evil.com')).toBe(false);
+    expect(isRelativePath('/\\/evil.com')).toBe(false);
+    expect(isRelativePath('/path\\x')).toBe(false);
+    expect(isRelativePath('/\tevil.com')).toBe(false);
+  });
 });
 
 describe('buildMarketplaceRedirectUrl()', () => {

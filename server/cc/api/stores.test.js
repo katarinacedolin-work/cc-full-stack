@@ -113,7 +113,6 @@ describe('stores.upsert', () => {
       store: expect.objectContaining({
         announcement: 'Grad season weekends are filling up.',
         sellerId: 'user-1',
-        sales: 92,
       }),
     });
   });
@@ -231,7 +230,7 @@ describe('stores.upsert', () => {
     });
   });
 
-  it('keeps stored trust metrics when the client sends its own', async () => {
+  it('keeps stored trust metrics when the client sends its own, but never shows them', async () => {
     const res = mockRes();
 
     await stores.upsert(
@@ -251,8 +250,9 @@ describe('stores.upsert', () => {
       followers: 400,
       collections: [{ name: 'Featured', listingIds: ['maya-portraits'] }],
     });
+    // A seller can write these numbers straight to Sharetribe, and nothing earns them yet.
     expect(res.json).toHaveBeenCalledWith({
-      store: expect.objectContaining({ sales: 92, rating: '4.9', reviews: 52 }),
+      store: expect.objectContaining({ sales: 0, rating: 'New', reviews: 0 }),
     });
   });
 

@@ -36,8 +36,15 @@ function shortCardText(text, maxLength = 72) {
   return `${base}…`;
 }
 
+/**
+ * Who runs an event. The host name is whatever the seller typed, and nothing checks it, so when
+ * it differs from the seller the verified student selling the tickets is named too.
+ */
 function ticketHost(listing) {
-  return listing.host || listing.seller || "Campus event";
+  const host = String(listing.host || "").trim();
+  const seller = String(listing.seller || "").trim();
+  if (host && seller && host.toLowerCase() !== seller.toLowerCase()) return `${host} · sold by ${seller}`;
+  return host || seller || "Campus event";
 }
 
 function ticketSchedule(listing) {
@@ -97,7 +104,7 @@ function listingCard(listing) {
         <div class="listing-title">${escapeHtml(listing.title)}</div>
         ${listingCardMetaHtml(listing)}
         <div class="seller-line">${personMark("span", "mini-avatar", listing.initials, listing.sellerId)}<span class="seller-name">${escapeHtml(listing.seller)}</span>${identityMark(listing)}</div>
-        <div class="listing-meta">${listingPriceHtml(listing)}<span class="rating">${icon("star", 14)} ${listing.rating} <span class="muted">(${listing.reviews})</span></span></div>
+        <div class="listing-meta">${listingPriceHtml(listing)}<span class="rating">${icon("star", 14)} ${escapeHtml(listing.rating)} <span class="muted">(${escapeHtml(listing.reviews)})</span></span></div>
       </div>
     </button>
   </article>`;
@@ -663,10 +670,11 @@ function storeShopTab(store, listings) {
 function storeReviewsTab(store) {
   const reviewRows = (store.reviewsSample || []).map((review) => {
     const listing = getListing(review.listingId);
-    return `<article class="store-review"><div class="store-review-top"><strong>${escapeHtml(review.author)}</strong><span class="store-review-stars" aria-label="${review.rating} out of 5 stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<button type="button" class="store-review-listing" data-action="open-listing" data-id="${listing.id}"><span aria-hidden="true">${emojiHtml(listing.emoji)}</span> ${escapeHtml(listing.title)} ${icon("chevron-right", 14)}</button>` : ""}</article>`;
+    const stars = Math.min(5, Math.max(0, Math.round(Number(review.rating)) || 0));
+    return `<article class="store-review"><div class="store-review-top"><strong>${escapeHtml(review.author)}</strong><span class="store-review-stars" aria-label="${stars} out of 5 stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<button type="button" class="store-review-listing" data-action="open-listing" data-id="${listing.id}"><span aria-hidden="true">${emojiHtml(listing.emoji)}</span> ${escapeHtml(listing.title)} ${icon("chevron-right", 14)}</button>` : ""}</article>`;
   }).join("");
   return `<div class="store-reviews">
-    <div class="store-review-summary"><div class="store-review-score">${store.rating}</div><div><div class="store-review-stars large">★★★★★</div><p class="muted small" style="margin:4px 0 0">${store.reviews} reviews · every review is tied to a completed booking or pickup</p></div></div>
+    <div class="store-review-summary"><div class="store-review-score">${escapeHtml(store.rating)}</div><div><div class="store-review-stars large">★★★★★</div><p class="muted small" style="margin:4px 0 0">${escapeHtml(store.reviews)} reviews · every review is tied to a completed booking or pickup</p></div></div>
     <div class="store-review-list">${reviewRows}</div>
   </div>`;
 }

@@ -6,6 +6,7 @@
 
 const { httpError } = require('../auth/httpError');
 const { requireApprovedUser } = require('./requireUser');
+const { assertWithinLimit } = require('./limits');
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 exports.MAX_IMAGE_BYTES = MAX_IMAGE_BYTES;
@@ -21,6 +22,8 @@ exports.authorize = async (req, res, next) => {
     throw httpError(413, 'image-too-large', 'Photos must be 10 MB or smaller.');
   }
   req.approvedUser = await requireApprovedUser(req, res);
+  // Checked before the body is read, so a refused upload isn't buffered first.
+  assertWithinLimit('imageUpload', req.approvedUser.userId);
   next();
 };
 
