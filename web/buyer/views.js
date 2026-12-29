@@ -762,9 +762,12 @@ function storesView() {
 
 /* ---------- Job Board and Housing ---------- */
 
-function contentBoardCard(item, action) {
+function contentBoardCard(item, action, { picture = true } = {}) {
   const figure = `<span class="board-card-emoji" aria-hidden="true">${emojiHtml(item.emoji)}</span>`;
-  const face = `${framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure)}
+  const visual = picture
+    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure)
+    : "";
+  const face = `${visual}
       <span class="board-card-body">
         <span class="board-card-kicker">${escapeHtml(item.kicker)}</span>
         <span class="board-card-title">${escapeHtml(item.title)}</span>
@@ -784,10 +787,10 @@ function boardInquiryDetail(kind, item) {
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
   const others = (job ? data.jobs : data.housing).filter((entry) => entry.id !== item.id).slice(0, 8);
   const more = others.length
-    ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing")).join("")}</div></section>`
+    ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing", { picture: !job })).join("")}</div></section>`
     : "";
   return `<div class="page-top-row">${backButton(`${icon("chevron-left")} Back to ${backLabel}`, "back-button")}<div class="button-row"><button class="ghost-button" data-action="share" data-path="${kind}/${item.id}">${icon("share")} Share</button></div></div>
-    <div class="detail-layout"><div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`)}</div>
+    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`)}</div>`}
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
         <div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
@@ -876,7 +879,7 @@ function jobBoardView() {
   const anyJobs = data.campusJobs.length || data.jobs.length;
   const anyMatch = campusJobs.length || jobs.length;
   const studentGrid = jobs.length
-    ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job")).join("")}</div>`
+    ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job", { picture: false })).join("")}</div>`
     : data.jobs.length
       ? `<div class="empty-state"><div class="empty-shape">⌕</div><h3>No student posts match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
       : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>No student jobs posted yet.</h3><p class="muted">Know of one? Post it and other students can message you.</p></div>`;
