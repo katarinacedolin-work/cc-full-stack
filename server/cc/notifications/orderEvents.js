@@ -31,6 +31,18 @@ const RULES = {
       body: `${listingTitle} · You were not charged.`,
     }),
   },
+  // A buyer withdrawing a request is run as an operator decline, because the booking process
+  // has no customer cancel before the seller accepts.
+  'transition/operator-decline': {
+    buyer: ({ listingTitle }) => ({
+      title: 'Booking cancelled and refunded',
+      body: listingTitle,
+    }),
+    seller: ({ buyerName, listingTitle }) => ({
+      title: 'Booking cancelled',
+      body: `${buyerName} · ${listingTitle} · The buyer was refunded.`,
+    }),
+  },
   'transition/expire': {
     buyer: ({ listingTitle }) => ({
       title: 'Request expired',
@@ -144,7 +156,6 @@ const RULES = {
 // Transitions that mean the same thing to the people in the order as another one.
 const SAME_AS = {
   'transition/operator-accept': 'transition/accept',
-  'transition/operator-decline': 'transition/decline',
   'transition/auto-cancel': 'transition/cancel',
   'transition/operator-mark-delivered': 'transition/mark-delivered',
   'transition/mark-received-from-purchased': 'transition/mark-received',

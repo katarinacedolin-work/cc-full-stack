@@ -435,7 +435,7 @@ function checkoutView(listing) {
   const estimate = state.checkoutEstimate;
   const total = estimate?.payinTotal ?? listing.price * quantity;
   const steps = service
-    ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(slotLabel(state.booking))}</strong><p>${escapeHtml(listing.meeting)} · ${escapeHtml(listing.unit)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Cancellation terms</strong><p>Free cancellation up to 24 hours before the appointment. Support is available from your order page.</p></div></div>`
+    ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(slotLabel(state.booking))}</strong><p>${escapeHtml(listing.meeting)} · ${escapeHtml(listing.unit)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Cancellation terms</strong><p>Free cancellation up to 24 hours before the appointment. Cancel from your order page, and include a reason.</p></div></div>`
     : ticket
       ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(ticketSchedule(listing))}</strong><p>${escapeHtml(ticketHost(listing))}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Your QR code</strong><p>It shows up as soon as you pay. They scan it once at the door.</p></div></div>`
       : `<div class="step"><span class="step-number">2</span><div><strong>${plural(quantity, "item")}</strong><p>${escapeHtml(listing.availability)} · ${escapeHtml(listing.meeting)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Campus pickup</strong><p>The seller will mark the order ready, then you confirm you got it.</p></div></div>`;
@@ -552,7 +552,9 @@ function orderView(order) {
   const lede = unpaid
     ? "Your payment did not go through yet, so the seller has not seen this order. Unpaid orders expire on their own after about 15 minutes."
     : cancelled
-      ? order.cancelReason || "The seller cancelled this order."
+      ? order.cancelReason
+        ? `Cancelled and refunded. Reason: ${order.cancelReason}`
+        : "This booking was cancelled and refunded."
       : disputed
         ? "Your report is linked to this order. Keep payments and messages on Campus Connect."
         : completed
@@ -575,6 +577,9 @@ function orderView(order) {
   if (unpaid) {
     actionButtons.push(`<button class="primary-button" data-action="resume-payment" data-id="${order.id}">Finish payment ${icon("arrow")}</button>`);
   }
+  if (service && can.buyerCancel && !cancelled && !disputed && !completed) {
+    actionButtons.push(`<button class="danger-button" data-action="cancel-service-booking" data-id="${order.id}">Cancel booking</button>`);
+  }
   if (!service && can.markReceived && !cancelled && !disputed && !completed) {
     actionButtons.push(`<button class="primary-button" data-action="got-it" data-id="${order.id}">${icon("check")} Got it</button>`);
   }
@@ -592,8 +597,13 @@ function orderView(order) {
     actionButtons.push(`<button class="ghost-button" data-view="home">Keep exploring</button>`);
   }
 
+  const cancelClosed = service && (waiting || order.status === "confirmed") && !can.buyerCancel && !cancelled && !disputed && !completed;
+  const cancelNote = cancelClosed
+    ? `<p class="muted small">Cancellation closed. A service booking can be cancelled until 24 hours before the appointment.</p>`
+    : "";
+
   return `<div class="page-top-row">${backToYou}${listing ? `<button class="ghost-button" data-action="message-seller" data-seller="${listing.sellerId}" data-listing="${listing.id}" data-order="${order.id}">${icon("chat")} Message seller</button>` : ""}</div>
-    <div class="order-success">${cancelled || disputed || unpaid ? "" : `<div class="success-mark">${icon("check")}</div>`}<div class="eyebrow">${eyebrow}</div><h1>${heading}</h1><p class="lede">${escapeHtml(lede)}</p><div class="order-detail-card">${rows}</div><div class="button-row">${actionButtons.join("")}</div></div>`;
+    <div class="order-success">${cancelled || disputed || unpaid ? "" : `<div class="success-mark">${icon("check")}</div>`}<div class="eyebrow">${eyebrow}</div><h1>${heading}</h1><p class="lede">${escapeHtml(lede)}</p><div class="order-detail-card">${rows}</div>${cancelNote}<div class="button-row">${actionButtons.join("")}</div></div>`;
 }
 
 /* ---------- Sellers and stores ---------- */

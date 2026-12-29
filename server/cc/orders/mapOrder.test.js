@@ -1,5 +1,10 @@
 const { types } = require('sharetribe-flex-sdk');
-const { toCampusOrder, statusFromTransaction, isListedOrder } = require('./mapOrder');
+const {
+  toCampusOrder,
+  statusFromTransaction,
+  isListedOrder,
+  buyerCanCancelService,
+} = require('./mapOrder');
 
 const { UUID, Money } = types;
 
@@ -231,5 +236,19 @@ describe('toCampusOrder', () => {
       date: '2026-12-01',
       time: '4:00 PM',
     });
+  });
+
+  it('lets the buyer cancel a confirmed booking until 24 hours before it starts', () => {
+    const booked = tx({
+      attributes: { processName: 'default-booking', lastTransition: 'transition/accept' },
+    });
+    const start = new Date('2026-12-10T20:00:00.000Z');
+    const booking = { attributes: { start } };
+    expect(buyerCanCancelService(booked, booking, Date.parse('2026-12-09T20:00:00.000Z'))).toBe(
+      true
+    );
+    expect(buyerCanCancelService(booked, booking, Date.parse('2026-12-09T20:00:00.001Z'))).toBe(
+      false
+    );
   });
 });

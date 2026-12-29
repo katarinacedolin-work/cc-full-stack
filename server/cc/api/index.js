@@ -131,6 +131,7 @@ router.get('/orders/:id', asyncHandler(orders.show));
 router.post('/orders/:id/confirm-payment', asyncHandler(orders.confirmPayment));
 router.post('/orders/:id/ready-for-pickup', asyncHandler(orders.readyForPickup));
 router.post('/orders/:id/actions/:action', asyncHandler(orders.action));
+router.post('/orders/:id/cancel', asyncHandler(orders.buyerCancel));
 router.post('/orders/:id/operator/:action', asyncHandler(orders.operatorAction));
 router.get('/payouts', asyncHandler(payouts.getPayouts));
 router.post('/payouts/account', asyncHandler(payouts.createAccount));

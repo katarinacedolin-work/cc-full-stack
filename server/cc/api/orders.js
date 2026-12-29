@@ -23,6 +23,7 @@ const { parseSlot, durationMinutes } = require('../time');
 const {
   toCampusOrder,
   isListedOrder,
+  buyerCanCancelService,
   BOOKING_PROCESS,
   PURCHASE_PROCESS,
 } = require('../orders/mapOrder');
@@ -73,10 +74,13 @@ const isTransitionNotAllowed = error =>
 
 const getFlags = async transactionId => {
   const { rows } = await db.query(
-    'select ready_for_pickup from order_flags where transaction_id = $1',
+    'select ready_for_pickup, cancel_reason from order_flags where transaction_id = $1',
     [transactionId]
   );
-  return { readyForPickup: Boolean(rows[0]?.ready_for_pickup) };
+  return {
+    readyForPickup: Boolean(rows[0]?.ready_for_pickup),
+    cancelReason: rows[0]?.cancel_reason || '',
+  };
 };
 
 // For reading an order: without Postgres it still loads, minus the ready-for-pickup notice.
@@ -109,6 +113,16 @@ const ticketsFor = async transactions => {
 const extrasFor = async (tx, userId) => {
   const [flags, tickets] = await Promise.all([getFlagsOrNone(tx.id.uuid), ticketsFor([tx])]);
   return { ...flags, ticket: ticketView(tickets.get(tx.id.uuid), tx, userId) };
+};
+
+const saveCancelReason = async (transactionId, reason) => {
+  await db.query(
+    `insert into order_flags (transaction_id, cancel_reason, updated_at)
+     values ($1, $2, now())
+     on conflict (transaction_id) do update
+       set cancel_reason = excluded.cancel_reason, updated_at = now()`,
+    [transactionId, reason]
+  );
 };
 
 const setReadyFlag = async (transactionId, ready) => {
@@ -182,11 +196,14 @@ const getFlagsFor = async transactionIds => {
   if (transactionIds.length === 0) return flags;
   try {
     const { rows } = await db.query(
-      'select transaction_id, ready_for_pickup from order_flags where transaction_id = any($1)',
+      'select transaction_id, ready_for_pickup, cancel_reason from order_flags where transaction_id = any($1)',
       [transactionIds]
     );
     rows.forEach(row => {
-      flags.set(row.transaction_id, { readyForPickup: Boolean(row.ready_for_pickup) });
+      flags.set(row.transaction_id, {
+        readyForPickup: Boolean(row.ready_for_pickup),
+        cancelReason: row.cancel_reason || '',
+      });
     });
   } catch (e) {
     // Orders still load when Postgres is down; they only lose the ready-for-pickup notice.
@@ -712,6 +729,78 @@ const refundDidNotHappen = async id => {
     log.error(e, 'ticket-restore-check-failed', { transactionId: id.uuid });
     return false;
   }
+};
+
+const BUYER_CANCEL_REASON_MAX = 200;
+
+/**
+ * POST /api/cc/orders/:id/cancel
+ * The buyer cancels their own service booking. Allowed until 24 hours before it starts,
+ * and only with a reason. A request the seller has not accepted is declined by the operator;
+ * a confirmed booking is cancelled. Both refund the buyer in full.
+ */
+exports.buyerCancel = async (req, res) => {
+  const { sdk, user } = await requireUser(req, res);
+  const { tx, included } = await loadTransaction(sdk, req.params.id);
+  assertParticipant(tx, user.id.uuid, 'customer');
+
+  const processName = (tx.attributes.processName || '').split('/')[0];
+  if (processName !== BOOKING_PROCESS) {
+    throw httpError(400, 'wrong-process', 'Only a service booking can be cancelled here.');
+  }
+
+  const reason = String(req.body?.reason || '').trim();
+  const message = String(req.body?.message || '').trim();
+  if (!reason) {
+    throw httpError(400, 'reason-required', 'Add a reason to cancel this booking.');
+  }
+  if (reason.length > BUYER_CANCEL_REASON_MAX || message.length > OPERATOR_TEXT_MAX) {
+    throw httpError(400, 'text-too-long', 'Keep the cancellation reason shorter.');
+  }
+
+  const booking = included.find(entity => entity.type === 'booking');
+  if (!buyerCanCancelService(tx, booking)) {
+    throw httpError(
+      409,
+      'cancel-window-closed',
+      'This booking can be cancelled until 24 hours before the appointment.'
+    );
+  }
+
+  const last = tx.attributes.lastTransition || '';
+  const transition = /accept/i.test(last) ? 'transition/cancel' : 'transition/operator-decline';
+
+  try {
+    await getIntegrationSdk().transactions.transition({
+      id: tx.id,
+      transition,
+      params: {},
+    });
+  } catch (e) {
+    throw httpError(
+      e.status || 400,
+      'cancel-failed',
+      sharetribeMessage(e, 'Could not cancel that booking.')
+    );
+  }
+
+  const cancelReason = message ? `${reason}. ${message}` : reason;
+  await saveCancelReason(tx.id.uuid, cancelReason).catch(e =>
+    log.error(e, 'cc-order-cancel-reason-failed')
+  );
+
+  try {
+    await sdk.messages.send({
+      transactionId: tx.id,
+      content: `Booking cancelled: ${cancelReason}`,
+    });
+  } catch (e) {
+    // The refund already went through. The reason is still stored on the order.
+  }
+
+  const refreshed = await loadTransaction(sdk, req.params.id);
+  const extras = await extrasFor(refreshed.tx, user.id.uuid);
+  res.json({ order: toCampusOrder(refreshed.tx, refreshed.included, extras) });
 };
 
 /**
