@@ -6,6 +6,8 @@ const { toSlot } = require('../time');
 
 const BOOKING_PROCESS = 'default-booking';
 const PURCHASE_PROCESS = 'default-purchase';
+/** A buyer can cancel a service booking until this long before it starts. */
+const BUYER_CANCEL_LEAD_MS = 24 * 60 * 60 * 1000;
 
 const kindFromProcess = processName => {
   if (processName === BOOKING_PROCESS) return 'service';
@@ -159,6 +161,7 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
     accent: publicData.accent || 'cobalt',
     emoji: publicData.emoji || '📦',
     note: tx.attributes?.protectedData?.customerNote || '',
+    cancelReason: flags.cancelReason || '',
     reviewRequested: false,
     can: {
       markDelivered: false,
@@ -167,6 +170,7 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
       accept: false,
       decline: false,
       cancel: false,
+      buyerCancel: false,
       complete: false,
       review: false,
     },
@@ -216,6 +220,7 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
       order.can.complete = true;
       order.can.cancel = true;
     }
+    order.can.buyerCancel = buyerCanCancelService(tx, booking);
   }
   if (/complete|mark-received|auto-complete/i.test(last)) {
     order.can = {
@@ -225,6 +230,7 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
       accept: false,
       decline: false,
       cancel: false,
+      buyerCancel: false,
       complete: false,
       review: true,
     };
@@ -237,6 +243,7 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
       accept: false,
       decline: false,
       cancel: false,
+      buyerCancel: false,
       complete: false,
       review: false,
     };
@@ -245,8 +252,31 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
   return order;
 };
 
+/**
+ * Whether the buyer may still cancel this service booking.
+ * Only a confirmed booking can be cancelled here. A request the seller has not accepted
+ * stays with the seller, because withdrawing it would email both people a decline.
+ * The appointment has to be at least 24 hours away.
+ *
+ * @param {Object} tx Sharetribe transaction
+ * @param {Object} [booking] Included booking entity
+ * @param {number} [now] Milliseconds since epoch
+ * @returns {boolean}
+ */
+const buyerCanCancelService = (tx, booking, now = Date.now()) => {
+  const processName = (tx?.attributes?.processName || '').split('/')[0];
+  if (processName !== BOOKING_PROCESS) return false;
+  const last = tx?.attributes?.lastTransition || '';
+  const confirmed = /accept/i.test(last) && !/complete|review/i.test(last);
+  if (!confirmed) return false;
+  const startMs = booking?.attributes?.start ? new Date(booking.attributes.start).getTime() : NaN;
+  return Number.isFinite(startMs) && startMs - now >= BUYER_CANCEL_LEAD_MS;
+};
+
 exports.BOOKING_PROCESS = BOOKING_PROCESS;
 exports.PURCHASE_PROCESS = PURCHASE_PROCESS;
+exports.BUYER_CANCEL_LEAD_MS = BUYER_CANCEL_LEAD_MS;
 exports.kindFromProcess = kindFromProcess;
 exports.statusFromTransaction = statusFromTransaction;
 exports.isListedOrder = isListedOrder;
+exports.buyerCanCancelService = buyerCanCancelService;

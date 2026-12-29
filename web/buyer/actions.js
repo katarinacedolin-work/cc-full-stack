@@ -63,6 +63,22 @@ function openOrderProblemModal(orderId) {
     </form>`);
 }
 
+function openServiceCancelModal(orderId) {
+  renderModal(`<div class="eyebrow">Cancel booking</div><h2>Cancel this service?</h2>
+    <p class="muted">You can cancel until 24 hours before the appointment. You get a full refund. A reason is required.</p>
+    <form data-form="cancel-service-booking" data-id="${escapeHtml(orderId)}">
+      <div class="field"><label for="service-cancel-reason">Reason</label><select id="service-cancel-reason" name="reason" required>
+        <option value="">Choose a reason</option>
+        <option>I can't make that time</option>
+        <option>I booked the wrong time</option>
+        <option>I no longer need this</option>
+        <option>Other</option>
+      </select></div>
+      <div class="field"><label for="service-cancel-message">Details</label><textarea id="service-cancel-message" name="message" maxlength="1000" placeholder="Add a note if the reason needs one."></textarea></div>
+      <div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Keep booking</button><button class="danger-button" type="submit">Cancel booking</button></div>
+    </form>`);
+}
+
 function openOrderReviewModal(orderId) {
   renderModal(`<div class="eyebrow">Leave a review</div><h2>How did it go?</h2>
     <p class="muted">Reviews are public and tied to this completed order.</p>
@@ -265,6 +281,7 @@ Object.assign(ACTIONS, {
     showToast("Marked as received. Thanks for confirming.");
   },
   "report-order-problem": (target) => openOrderProblemModal(target.dataset.id),
+  "cancel-service-booking": (target) => openServiceCancelModal(target.dataset.id),
   "open-order-review": (target) => openOrderReviewModal(target.dataset.id),
 
   /* Sellers and stores */
@@ -308,17 +325,36 @@ Object.assign(ACTIONS, {
       housingPhotoUrl: "",
       housingPhotoId: "",
       housingPhotoUploading: false,
+      housingPhotoRemoved: false,
     });
     render();
     if (state.housingFormOpen) document.querySelector('form[data-form="post-housing"]')?.scrollIntoView({ block: "center" });
   },
-  "remove-housing-photo": update(() => ({ housingPhotoUrl: "", housingPhotoId: "", housingPhotoUploading: false })),
-  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false }),
+  "remove-housing-photo": update(() => ({ housingPhotoUrl: "", housingPhotoId: "", housingPhotoUploading: false, housingPhotoRemoved: true })),
+  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false, editingBoardPostId: null }),
   "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
-  "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false }),
+  "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false, editingBoardPostId: null }),
   "open-agent": (target) => setView("housing", { selectedAgentId: target.dataset.id, selectedHousingId: null, selectedApartmentId: null, housingFormOpen: false }),
   "open-apartment": (target) => setView("housing", { selectedApartmentId: target.dataset.id, selectedHousingId: null, selectedAgentId: null, housingFormOpen: false }),
-  "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null })),
+  "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null, editingBoardPostId: null })),
+  "edit-board-post": (target) => {
+    const home = data.housing.find((entry) => entry.id === target.dataset.id);
+    Object.assign(state, {
+      editingBoardPostId: target.dataset.id,
+      housingPhotoUrl: home?.image || "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+      housingPhotoRemoved: false,
+    });
+    render();
+  },
+  "cancel-board-edit": update(() => ({
+    editingBoardPostId: null,
+    housingPhotoUrl: "",
+    housingPhotoId: "",
+    housingPhotoUploading: false,
+    housingPhotoRemoved: false,
+  })),
   /* Takes down one of your own posts: a job, a place or a ticket post. */
   "remove-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
@@ -389,6 +425,32 @@ Object.assign(FORMS, {
     await refresh("housing");
     showToast("Your place is on the board.");
   },
+  "edit-job": async (fields, form) => {
+    await api.updateBoardPost(form.dataset.id, fields);
+    state.editingBoardPostId = null;
+    await refresh("jobs", "conversations");
+    showToast("Your job was updated.");
+  },
+  "edit-housing": async (fields, form) => {
+    if (state.housingPhotoUploading) {
+      showToast("Wait for the photo to finish uploading.", "error");
+      return;
+    }
+    await api.updateBoardPost(form.dataset.id, {
+      ...fields,
+      ...(state.housingPhotoId ? { imageId: state.housingPhotoId } : {}),
+      ...(state.housingPhotoRemoved ? { removePhoto: true } : {}),
+    });
+    Object.assign(state, {
+      editingBoardPostId: null,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+      housingPhotoRemoved: false,
+    });
+    await refresh("housing", "conversations");
+    showToast("Your place was updated.");
+  },
   "post-ticket": async (fields, form) => {
     await api.postTicket({ ...fields, kind: form.dataset.kind });
     state.ticketPostKind = null;
@@ -400,6 +462,16 @@ Object.assign(FORMS, {
     await api.updateAccount({ displayName });
     await refresh("account", "session", "sellers", "listings");
     showToast("Account saved.");
+  },
+  "cancel-service-booking": async (fields, form) => {
+    const reason = String(fields.reason || "").trim();
+    const message = String(fields.message || "").trim();
+    if (!reason) throw new Error("Choose a reason to cancel this booking.");
+    if (reason === "Other" && !message) throw new Error("Add a short note for the reason.");
+    await api.cancelServiceBooking(form.dataset.id, { reason, message });
+    closeModal();
+    await refresh("orders", "notifications", "conversations");
+    showToast("Booking cancelled. You were refunded.");
   },
   "submit-order-problem": async (fields, form) => {
     const order = data.orders.find((entry) => entry.id === form.dataset.id);
@@ -457,9 +529,9 @@ const DEEP_LINKS = {
   listing: (id) => openListing(id),
   store: (id) => openStore(id),
   seller: (id) => setView("seller", { selectedSellerId: id }),
-  job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null }),
+  job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null, editingBoardPostId: null }),
   "campus-job": (id) => setView("jobs", { selectedCampusJobId: id, selectedJobId: null }),
-  housing: (id) => setView("housing", { selectedHousingId: id }),
+  housing: (id) => setView("housing", { selectedHousingId: id, editingBoardPostId: null }),
   agent: (id) => setView("housing", { selectedAgentId: id }),
   apartment: (id) => setView("housing", { selectedApartmentId: id }),
   "school-service": (id) => setView("school-service", { selectedSchoolServiceId: id })
@@ -516,6 +588,7 @@ if (!IS_SELLER) {
         if (!image?.url || !image?.id) throw new Error("Could not upload that photo.");
         state.housingPhotoUrl = image.url;
         state.housingPhotoId = image.id;
+        state.housingPhotoRemoved = false;
       } catch (error) {
         state.housingPhotoUrl = "";
         state.housingPhotoId = "";

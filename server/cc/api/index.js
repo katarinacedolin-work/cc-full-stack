@@ -131,6 +131,7 @@ router.get('/orders/:id', asyncHandler(orders.show));
 router.post('/orders/:id/confirm-payment', asyncHandler(orders.confirmPayment));
 router.post('/orders/:id/ready-for-pickup', asyncHandler(orders.readyForPickup));
 router.post('/orders/:id/actions/:action', asyncHandler(orders.action));
+router.post('/orders/:id/cancel', asyncHandler(orders.buyerCancel));
 router.post('/orders/:id/operator/:action', asyncHandler(orders.operatorAction));
 router.get('/payouts', asyncHandler(payouts.getPayouts));
 router.post('/payouts/account', asyncHandler(payouts.createAccount));
@@ -162,6 +163,7 @@ router.get('/changes', asyncHandler(notifications.changes));
 
 router.get('/board-posts', asyncHandler(boards.list));
 router.post('/board-posts', asyncHandler(boards.create));
+router.patch('/board-posts/:id', asyncHandler(boards.update));
 router.delete('/board-posts/:id', asyncHandler(boards.remove));
 router.get('/directory', asyncHandler(directory.list));
 router.post('/support', asyncHandler(support.create));

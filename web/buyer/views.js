@@ -230,7 +230,7 @@ function homeView() {
   return `<div class="home-page">
     ${todayAtSdsuCard()}
     <section class="section section-home-shelf home-section">
-      <div class="section-header section-header-shelf"><h2>Popular on campus</h2><button class="text-button" data-view="search">See all ${icon("arrow")}</button></div>
+      <div class="section-header section-header-shelf"><h2>Popular on campus</h2><button class="text-button" data-view="book">See all ${icon("arrow")}</button></div>
       ${popular.length ? `<div class="home-popular-grid">${popular.map(homePopularCard).join("")}</div>` : `<p class="muted">Nothing popular is listed yet.</p>`}
     </section>
     <section class="section section-home-shelf home-section">
@@ -466,7 +466,7 @@ function checkoutView(listing) {
   const estimate = state.checkoutEstimate;
   const total = estimate?.payinTotal ?? listing.price * quantity;
   const steps = service
-    ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(slotLabel(state.booking))}</strong><p>${escapeHtml(listing.meeting)} · ${escapeHtml(listing.unit)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Cancellation terms</strong><p>Free cancellation up to 24 hours before the appointment. Support is available from your order page.</p></div></div>`
+    ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(slotLabel(state.booking))}</strong><p>${escapeHtml(listing.meeting)} · ${escapeHtml(listing.unit)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Cancellation terms</strong><p>Free cancellation up to 24 hours before the appointment. Cancel from your order page, and include a reason.</p></div></div>`
     : ticket
       ? `<div class="step"><span class="step-number">2</span><div><strong>${escapeHtml(ticketSchedule(listing))}</strong><p>${escapeHtml(ticketHost(listing))}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Your QR code</strong><p>It shows up as soon as you pay. They scan it once at the door.</p></div></div>`
       : `<div class="step"><span class="step-number">2</span><div><strong>${plural(quantity, "item")}</strong><p>${escapeHtml(listing.availability)} · ${escapeHtml(listing.meeting)}</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Campus pickup</strong><p>The seller will mark the order ready, then you confirm you got it.</p></div></div>`;
@@ -583,7 +583,9 @@ function orderView(order) {
   const lede = unpaid
     ? "Your payment did not go through yet, so the seller has not seen this order. Unpaid orders expire on their own after about 15 minutes."
     : cancelled
-      ? order.cancelReason || "The seller cancelled this order."
+      ? order.cancelReason
+        ? `Cancelled and refunded. Reason: ${order.cancelReason}`
+        : "The seller cancelled this order."
       : disputed
         ? "Your report is linked to this order. Keep payments and messages on Campus Connect."
         : completed
@@ -606,6 +608,9 @@ function orderView(order) {
   if (unpaid) {
     actionButtons.push(`<button class="primary-button" data-action="resume-payment" data-id="${order.id}">Finish payment ${icon("arrow")}</button>`);
   }
+  if (service && can.buyerCancel && !cancelled && !disputed && !completed) {
+    actionButtons.push(`<button class="danger-button" data-action="cancel-service-booking" data-id="${order.id}">Cancel booking</button>`);
+  }
   if (!service && can.markReceived && !cancelled && !disputed && !completed) {
     actionButtons.push(`<button class="primary-button" data-action="got-it" data-id="${order.id}">${icon("check")} Got it</button>`);
   }
@@ -623,8 +628,13 @@ function orderView(order) {
     actionButtons.push(`<button class="ghost-button" data-view="home">Keep exploring</button>`);
   }
 
+  const cancelClosed = service && order.status === "confirmed" && !can.buyerCancel && !cancelled && !disputed && !completed;
+  const cancelNote = cancelClosed
+    ? `<p class="muted small">Cancellation closed. A service booking can be cancelled until 24 hours before the appointment.</p>`
+    : "";
+
   return `<div class="page-top-row">${backToYou}${listing ? `<button class="ghost-button" data-action="message-seller" data-seller="${listing.sellerId}" data-listing="${listing.id}" data-order="${order.id}">${icon("chat")} Message seller</button>` : ""}</div>
-    <div class="order-success">${cancelled || disputed || unpaid ? "" : `<div class="success-mark">${icon("check")}</div>`}<div class="eyebrow">${eyebrow}</div><h1>${heading}</h1><p class="lede">${escapeHtml(lede)}</p><div class="order-detail-card">${rows}</div><div class="button-row">${actionButtons.join("")}</div></div>`;
+    <div class="order-success">${cancelled || disputed || unpaid ? "" : `<div class="success-mark">${icon("check")}</div>`}<div class="eyebrow">${eyebrow}</div><h1>${heading}</h1><p class="lede">${escapeHtml(lede)}</p><div class="order-detail-card">${rows}</div>${cancelNote}<div class="button-row">${actionButtons.join("")}</div></div>`;
 }
 
 /* ---------- Sellers and stores ---------- */
@@ -793,9 +803,12 @@ function storesView() {
 
 /* ---------- Job Board and Housing ---------- */
 
-function contentBoardCard(item, action) {
+function contentBoardCard(item, action, { picture = true } = {}) {
   const figure = `<span class="board-card-emoji" aria-hidden="true">${emojiHtml(item.emoji)}</span>`;
-  const face = `${framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure, { image: item.image || "" })}
+  const visual = picture
+    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure, { image: item.image || "" })
+    : "";
+  const face = `${visual}
       <span class="board-card-body">
         <span class="board-card-kicker">${escapeHtml(item.kicker)}</span>
         <span class="board-card-title">${escapeHtml(item.title)}</span>
@@ -811,14 +824,14 @@ function boardInquiryDetail(kind, item) {
   const backButton = (content, className) => `<button class="${className}" data-action="close-board-item">${content}</button>`;
   const facts = item.facts.map(([label, value]) => `<div class="info-row info-row-line"><span class="trust-icon">${icon("check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`).join("");
   const messageAction = item.mine
-    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="ghost-button" data-action="remove-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
+    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="ghost-button" data-action="remove-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
   const others = (job ? data.jobs : data.housing).filter((entry) => entry.id !== item.id).slice(0, 8);
   const more = others.length
-    ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing")).join("")}</div></section>`
+    ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing", { picture: !job })).join("")}</div></section>`
     : "";
   return `<div class="page-top-row">${backButton(`${icon("chevron-left")} Back to ${backLabel}`, "back-button")}<div class="button-row"><button class="ghost-button" data-action="share" data-path="${kind}/${item.id}">${icon("share")} Share</button></div></div>
-    <div class="detail-layout"><div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`, { image: item.image || "" })}</div>
+    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`, { image: item.image || "" })}</div>`}
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
         <div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
@@ -828,19 +841,20 @@ function boardInquiryDetail(kind, item) {
     ${more}`;
 }
 
-function jobPostForm() {
-  return `<form class="form-card job-post-form" data-form="post-job">
-    <div class="eyebrow">Post a job</div>
-    <h3>Put a job on the board.</h3>
+function jobPostForm(job) {
+  const editing = Boolean(job);
+  return `<form class="form-card job-post-form" data-form="${editing ? "edit-job" : "post-job"}"${editing ? ` data-id="${escapeHtml(job.id)}"` : ""}>
+    <div class="eyebrow">${editing ? "Edit job" : "Post a job"}</div>
+    <h3>${editing ? "Update this job." : "Put a job on the board."}</h3>
     <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
     <div class="form-grid">
-      <div class="field"><label for="job-title">Job title</label><input id="job-title" name="title" required maxlength="60" placeholder="e.g. Move-in helper" /></div>
-      <div class="field"><label for="job-where">Where</label><input id="job-where" name="where" required maxlength="60" placeholder="e.g. Tenochca" /></div>
-      <div class="field"><label for="job-schedule">Schedule</label><input id="job-schedule" name="schedule" required maxlength="60" placeholder="e.g. Saturday morning" /></div>
-      <div class="field"><label for="job-pay">Pay</label><input id="job-pay" name="pay" required maxlength="24" placeholder="e.g. $20/hr" /></div>
-      <div class="field full"><label for="job-summary">What the job is</label><textarea id="job-summary" name="summary" required maxlength="240" placeholder="What should a student know before they take it?"></textarea></div>
+      <div class="field"><label for="job-title">Job title</label><input id="job-title" name="title" required maxlength="60" placeholder="e.g. Move-in helper" value="${escapeHtml(job?.title || "")}" /></div>
+      <div class="field"><label for="job-where">Where</label><input id="job-where" name="where" required maxlength="60" placeholder="e.g. Tenochca" value="${escapeHtml(job?.kicker || "")}" /></div>
+      <div class="field"><label for="job-schedule">Schedule</label><input id="job-schedule" name="schedule" required maxlength="60" placeholder="e.g. Saturday morning" value="${escapeHtml(job?.meta || "")}" /></div>
+      <div class="field"><label for="job-pay">Pay</label><input id="job-pay" name="pay" required maxlength="24" placeholder="e.g. $20/hr" value="${escapeHtml(job?.price || "")}" /></div>
+      <div class="field full"><label for="job-summary">What the job is</label><textarea id="job-summary" name="summary" required maxlength="240" placeholder="What should a student know before they take it?">${escapeHtml(job?.summary || "")}</textarea></div>
     </div>
-    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">Post job ${icon("arrow")}</button><button class="ghost-button" type="button" data-action="toggle-job-form">Cancel</button></div>
+    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">${editing ? "Save changes" : `Post job ${icon("arrow")}`}</button><button class="ghost-button" type="button" data-action="${editing ? "cancel-board-edit" : "toggle-job-form"}">Cancel</button></div>
   </form>`;
 }
 
@@ -897,6 +911,9 @@ function campusJobDetail(job) {
 
 function jobBoardView() {
   const selected = data.jobs.find((job) => job.id === state.selectedJobId);
+  if (selected && state.editingBoardPostId === selected.id) {
+    return `<div class="page-top-row"><button class="back-button" data-action="cancel-board-edit">${icon("chevron-left")} Back to job</button></div>${jobPostForm(selected)}`;
+  }
   if (selected) return boardInquiryDetail("job", selected);
   const campusJob = data.campusJobs.find((job) => job.id === state.selectedCampusJobId);
   if (campusJob) return campusJobDetail(campusJob);
@@ -910,7 +927,7 @@ function jobBoardView() {
     ? `<button class="ghost-button" data-action="explore-campus-jobs">Explore SDSU jobs</button>`
     : `<button class="ghost-button" data-view="book">Explore services</button>`;
   const studentGrid = jobs.length
-    ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job")).join("")}</div>`
+    ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job", { picture: false })).join("")}</div>`
     : data.jobs.length
       ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student posts match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
       : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student jobs posted yet.</h3><p class="muted">Know of one? Post it and other students can message you.</p><div class="button-row">${exploreJobs}<button class="primary-button" data-action="toggle-job-form">Post a job ${icon("plus")}</button></div></div>`;
@@ -926,17 +943,18 @@ function jobBoardView() {
     ${emptySearch ? "" : `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Posted by students</h2></div>${studentGrid}</section>`}`;
 }
 
-function housingPostForm() {
-  return `<form class="form-card job-post-form" data-form="post-housing">
-    <div class="eyebrow">Post a place</div>
-    <h3>Put a room or sublease on the board.</h3>
+function housingPostForm(home) {
+  const editing = Boolean(home);
+  return `<form class="form-card job-post-form" data-form="${editing ? "edit-housing" : "post-housing"}"${editing ? ` data-id="${escapeHtml(home.id)}"` : ""}>
+    <div class="eyebrow">${editing ? "Edit place" : "Post a place"}</div>
+    <h3>${editing ? "Update this room or sublease." : "Put a room or sublease on the board."}</h3>
     <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
     <div class="form-grid">
-      <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" /></div>
-      <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" /></div>
-      <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" /></div>
-      <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" /></div>
-      <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?"></textarea></div>
+      <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" value="${escapeHtml(home?.title || "")}" /></div>
+      <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" value="${escapeHtml(home?.kicker || "")}" /></div>
+      <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" value="${escapeHtml(home?.meta || "")}" /></div>
+      <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" value="${escapeHtml(home?.price || "")}" /></div>
+      <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?">${escapeHtml(home?.summary || "")}</textarea></div>
       <div class="field full housing-photo-field">
         <label for="housing-photo">Photo</label>
         <span class="field-note">Add a photo of the place. Students see it on the board.</span>
@@ -948,7 +966,7 @@ function housingPostForm() {
         </div>
       </div>
     </div>
-    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">Post place ${icon("arrow")}</button><button class="ghost-button" type="button" data-action="toggle-housing-form">Cancel</button></div>
+    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">${editing ? "Save changes" : `Post place ${icon("arrow")}`}</button><button class="ghost-button" type="button" data-action="${editing ? "cancel-board-edit" : "toggle-housing-form"}">Cancel</button></div>
   </form>`;
 }
 
@@ -1009,6 +1027,9 @@ function agentInquiryDetail(agent) {
 function housingView() {
   const homes = data.housing;
   const selected = homes.find((home) => home.id === state.selectedHousingId);
+  if (selected && state.editingBoardPostId === selected.id) {
+    return `<div class="page-top-row"><button class="back-button" data-action="cancel-board-edit">${icon("chevron-left")} Back to place</button></div>${housingPostForm(selected)}`;
+  }
   if (selected) return boardInquiryDetail("housing", selected);
   const agent = data.agents.find((entry) => entry.id === state.selectedAgentId);
   if (agent) return agentInquiryDetail(agent);

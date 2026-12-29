@@ -23,6 +23,7 @@ const { parseSlot, durationMinutes } = require('../time');
 const {
   toCampusOrder,
   isListedOrder,
+  buyerCanCancelService,
   BOOKING_PROCESS,
   PURCHASE_PROCESS,
 } = require('../orders/mapOrder');
@@ -73,10 +74,15 @@ const isTransitionNotAllowed = error =>
 
 const getFlags = async transactionId => {
   const { rows } = await db.query(
-    'select ready_for_pickup from order_flags where transaction_id = $1',
+    'select ready_for_pickup, cancel_reason, cancelled_by, cancel_message_sent from order_flags where transaction_id = $1',
     [transactionId]
   );
-  return { readyForPickup: Boolean(rows[0]?.ready_for_pickup) };
+  return {
+    readyForPickup: Boolean(rows[0]?.ready_for_pickup),
+    cancelReason: rows[0]?.cancel_reason || '',
+    cancelledBy: rows[0]?.cancelled_by || '',
+    cancelMessageSent: Boolean(rows[0]?.cancel_message_sent),
+  };
 };
 
 // For reading an order: without Postgres it still loads, minus the ready-for-pickup notice.
@@ -109,6 +115,67 @@ const ticketsFor = async transactions => {
 const extrasFor = async (tx, userId) => {
   const [flags, tickets] = await Promise.all([getFlagsOrNone(tx.id.uuid), ticketsFor([tx])]);
   return { ...flags, ticket: ticketView(tickets.get(tx.id.uuid), tx, userId) };
+};
+
+const markBuyerCancel = async transactionId => {
+  await db.query(
+    `insert into order_flags (transaction_id, cancelled_by, updated_at)
+     values ($1, 'buyer', now())
+     on conflict (transaction_id) do update
+       set cancelled_by = 'buyer', updated_at = now()`,
+    [transactionId]
+  );
+};
+
+// A refund that did not happen must not leave the buyer marked as the one who cancelled.
+const clearBuyerCancel = transactionId =>
+  db.query(
+    `update order_flags
+     set cancelled_by = null, updated_at = now()
+     where transaction_id = $1 and cancelled_by = 'buyer' and cancel_reason is null`,
+    [transactionId]
+  );
+
+// Recorded only after the seller's cancel succeeds, so it replaces a buyer mark whose refund
+// did not go through.
+const markSellerCancel = transactionId =>
+  db.query(
+    `insert into order_flags (transaction_id, cancelled_by, updated_at)
+     values ($1, 'seller', now())
+     on conflict (transaction_id) do update
+       set cancelled_by = 'seller', updated_at = now()`,
+    [transactionId]
+  );
+
+const markCancelMessageSent = transactionId =>
+  db.query(
+    `update order_flags
+     set cancel_message_sent = true, updated_at = now()
+     where transaction_id = $1`,
+    [transactionId]
+  );
+
+const saveCancelReason = async (transactionId, reason) => {
+  await db.query(
+    `insert into order_flags (transaction_id, cancel_reason, cancelled_by, updated_at)
+     values ($1, $2, 'buyer', now())
+     on conflict (transaction_id) do update
+       set cancel_reason = excluded.cancel_reason, cancelled_by = 'buyer', updated_at = now()`,
+    [transactionId, reason]
+  );
+};
+
+/** Saves the buyer's reason and tells the seller, unless that already happened. */
+const finishBuyerCancel = async (sdk, tx, reason) => {
+  const flags = await getFlags(tx.id.uuid);
+  const cancelReason = flags.cancelReason || reason;
+  if (!flags.cancelReason) await saveCancelReason(tx.id.uuid, cancelReason);
+  if (flags.cancelMessageSent) return;
+  await sdk.messages.send({
+    transactionId: tx.id,
+    content: `Booking cancelled: ${cancelReason}`,
+  });
+  await markCancelMessageSent(tx.id.uuid);
 };
 
 const setReadyFlag = async (transactionId, ready) => {
@@ -182,11 +249,15 @@ const getFlagsFor = async transactionIds => {
   if (transactionIds.length === 0) return flags;
   try {
     const { rows } = await db.query(
-      'select transaction_id, ready_for_pickup from order_flags where transaction_id = any($1)',
+      'select transaction_id, ready_for_pickup, cancel_reason, cancelled_by, cancel_message_sent from order_flags where transaction_id = any($1)',
       [transactionIds]
     );
     rows.forEach(row => {
-      flags.set(row.transaction_id, { readyForPickup: Boolean(row.ready_for_pickup) });
+      flags.set(row.transaction_id, {
+        readyForPickup: Boolean(row.ready_for_pickup),
+        cancelReason: row.cancel_reason || '',
+        cancelledBy: row.cancelled_by || '',
+      });
     });
   } catch (e) {
     // Orders still load when Postgres is down; they only lose the ready-for-pickup notice.
@@ -714,6 +785,91 @@ const refundDidNotHappen = async id => {
   }
 };
 
+const BUYER_CANCEL_REASON_MAX = 200;
+
+/**
+ * POST /api/cc/orders/:id/cancel
+ * The buyer cancels their own confirmed service booking. Allowed until 24 hours before it
+ * starts, and only with a reason. The buyer is refunded in full.
+ */
+exports.buyerCancel = async (req, res) => {
+  const { sdk, user } = await requireUser(req, res);
+  const { tx, included } = await loadTransaction(sdk, req.params.id);
+  assertParticipant(tx, user.id.uuid, 'customer');
+
+  const processName = (tx.attributes.processName || '').split('/')[0];
+  if (processName !== BOOKING_PROCESS) {
+    throw httpError(400, 'wrong-process', 'Only a service booking can be cancelled here.');
+  }
+
+  const reason = String(req.body?.reason || '').trim();
+  const message = String(req.body?.message || '').trim();
+  if (!reason) {
+    throw httpError(400, 'reason-required', 'Add a reason to cancel this booking.');
+  }
+  if (reason === 'Other' && !message) {
+    throw httpError(400, 'reason-required', 'Add a short note for the reason.');
+  }
+  if (reason.length > BUYER_CANCEL_REASON_MAX || message.length > OPERATOR_TEXT_MAX) {
+    throw httpError(400, 'text-too-long', 'Keep the cancellation reason shorter.');
+  }
+
+  const cancelReason = message ? `${reason}. ${message}` : reason;
+  const alreadyCancelled = /cancel/i.test(tx.attributes.lastTransition || '');
+  if (alreadyCancelled) {
+    const flags = await getFlags(tx.id.uuid);
+    if (flags.cancelledBy !== 'buyer') {
+      throw httpError(409, 'already-cancelled', 'This booking was already cancelled.');
+    }
+    await finishBuyerCancel(sdk, tx, cancelReason);
+    const extras = await extrasFor(tx, user.id.uuid);
+    res.json({ order: toCampusOrder(tx, included, extras) });
+    return;
+  }
+
+  const booking = included.find(entity => entity.type === 'booking');
+  if (!buyerCanCancelService(tx, booking)) {
+    throw httpError(
+      409,
+      'cancel-window-closed',
+      'This booking can be cancelled until 24 hours before the appointment.'
+    );
+  }
+
+  // Mark the buyer as the one cancelling before the refund, so a retry can finish the
+  // reason and the seller message if this request stops after Sharetribe cancels it.
+  // If the mark cannot be saved, the refund does not start.
+  await markBuyerCancel(tx.id.uuid);
+
+  try {
+    await getIntegrationSdk().transactions.transition({
+      id: tx.id,
+      transition: 'transition/cancel',
+      params: {},
+    });
+  } catch (e) {
+    // A retry after a successful cancel can race the first response. If Sharetribe already
+    // cancelled the booking, keep going and return that order.
+    const latest = await loadTransaction(sdk, req.params.id).catch(() => null);
+    if (!/cancel/i.test(latest?.tx?.attributes?.lastTransition || '')) {
+      await clearBuyerCancel(tx.id.uuid).catch(clearError =>
+        log.error(clearError, 'cc-order-cancel-clear-failed')
+      );
+      throw httpError(
+        e.status || 400,
+        'cancel-failed',
+        sharetribeMessage(e, 'Could not cancel that booking.')
+      );
+    }
+  }
+
+  await finishBuyerCancel(sdk, tx, cancelReason);
+
+  const refreshed = await loadTransaction(sdk, req.params.id);
+  const extras = await extrasFor(refreshed.tx, user.id.uuid);
+  res.json({ order: toCampusOrder(refreshed.tx, refreshed.included, extras) });
+};
+
 /**
  * POST /api/cc/orders/:id/operator/:action
  * Seller-facing buttons that only the operator can run in default processes.
@@ -785,6 +941,10 @@ exports.operatorAction = async (req, res) => {
       'operator-action-failed',
       sharetribeMessage(e, 'Could not update that order.')
     );
+  }
+
+  if (action === 'cancel' && processName === BOOKING_PROCESS) {
+    await markSellerCancel(tx.id.uuid).catch(e => log.error(e, 'cc-order-seller-cancel-mark-failed'));
   }
 
   // The reason and the note are both explanations for the buyer, so a reason picked with a blank

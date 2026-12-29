@@ -98,6 +98,8 @@ const NAVIGATION_DEFAULTS = {
   housingPhotoUrl: "",
   housingPhotoId: "",
   housingPhotoUploading: false,
+  housingPhotoRemoved: false,
+  editingBoardPostId: null,
   ticketPostKind: null
 };
 
