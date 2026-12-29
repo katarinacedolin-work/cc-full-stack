@@ -48,14 +48,16 @@ describe('readPost', () => {
       readPost({
         ...housing,
         imageId,
-        imageUrl: 'https://sharetribe.imgix.net/room.jpg',
+        imageUrl: 'https://attacker.example/room.jpg',
       }).details
-    ).toMatchObject({ imageId, imageUrl: 'https://sharetribe.imgix.net/room.jpg' });
-    expect(() =>
-      readPost({ ...housing, imageId, imageUrl: 'javascript:alert(1)' })
-    ).toThrow(expect.objectContaining({ status: 400, code: 'photo-invalid' }));
-    expect(() => readPost({ ...housing, imageUrl: 'https://sharetribe.imgix.net/room.jpg' })).toThrow(
-      expect.objectContaining({ code: 'photo-invalid' })
+    ).toEqual({
+      place: 'College Area',
+      dates: 'Jan–May',
+      rent: '$900/mo',
+      imageId,
+    });
+    expect(() => readPost({ ...housing, imageId: 'not-an-image' })).toThrow(
+      expect.objectContaining({ status: 400, code: 'photo-invalid' })
     );
   });
 

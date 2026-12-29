@@ -364,7 +364,6 @@ Object.assign(FORMS, {
     }
     await api.postHousing({
       ...fields,
-      imageUrl: state.housingPhotoUrl,
       imageId: state.housingPhotoId,
     });
     Object.assign(state, {

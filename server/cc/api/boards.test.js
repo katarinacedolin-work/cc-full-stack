@@ -97,6 +97,7 @@ afterAll(async () => {
   await db.query('delete from notifications where user_id = any($1)', [people]);
   await db.query('delete from user_activity where user_id = any($1)', [people]);
   await db.query('delete from board_posts where author_id = any($1)', [people]);
+  await db.query('delete from uploaded_images where user_id = any($1)', [people]);
   await db.query('delete from support_cases where user_id = any($1)', [people]);
   await db.query('delete from directory_entries where id = any($1)', [ENTRY_IDS]);
   await db.close();
@@ -154,6 +155,10 @@ maybe('board routes', () => {
   it('keeps the photo a student uploaded with a housing post', async () => {
     const imageId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
     const imageUrl = 'https://sharetribe.imgix.net/college-area-room.jpg';
+    await db.query(
+      'insert into uploaded_images (image_id, user_id, url) values ($1, $2, $3)',
+      [imageId, POSTER, imageUrl]
+    );
     const posted = await call(boards.create, POSTER, {
       body: {
         kind: 'housing',
@@ -163,12 +168,26 @@ maybe('board routes', () => {
         rent: '$900/mo',
         summary: 'Furnished, two roommates.',
         imageId,
-        imageUrl,
+        imageUrl: 'https://attacker.example/room.jpg',
       },
     });
     expect(posted.post).toMatchObject({ title: 'Private room in a 3-bedroom', image: imageUrl, mine: true });
     const [seen] = ours(await boardOf('housing', READER));
     expect(seen).toMatchObject({ id: posted.post.id, image: imageUrl, mine: false });
+
+    await expect(
+      call(boards.create, READER, {
+        body: {
+          kind: 'housing',
+          title: 'Someone else\'s photo',
+          place: 'College Area',
+          dates: 'Jan–May',
+          rent: '$900/mo',
+          summary: 'Furnished.',
+          imageId,
+        },
+      })
+    ).rejects.toMatchObject({ status: 400, code: 'photo-invalid' });
   });
 
   it('refuses a post with a blank answer, and a board that does not exist', async () => {

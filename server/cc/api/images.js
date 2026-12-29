@@ -7,6 +7,8 @@
 const { httpError } = require('../auth/httpError');
 const { requireApprovedUser } = require('./requireUser');
 const { assertWithinLimit } = require('./limits');
+const db = require('../db');
+const { photoUrlOf } = require('../boards/rules');
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 exports.MAX_IMAGE_BYTES = MAX_IMAGE_BYTES;
@@ -58,11 +60,25 @@ exports.upload = async (req, res) => {
       variants['scaled-medium'] ||
       variants['landscape-crop'] ||
       Object.values(variants)[0];
+    const url = preview?.url || null;
+    // Housing posts may use this picture only after it is recorded for the student who uploaded it.
+    if (image.id?.uuid && url) {
+      try {
+        await db.query(
+          `insert into uploaded_images (image_id, user_id, url)
+           values ($1, $2, $3)
+           on conflict (image_id) do nothing`,
+          [image.id.uuid, (req.approvedUser || {}).userId, photoUrlOf(url)]
+        );
+      } catch (e) {
+        if (e.status !== 400) throw e;
+      }
+    }
 
     res.status(201).json({
       image: {
         id: image.id.uuid,
-        url: preview?.url || null,
+        url,
         filename,
       },
     });

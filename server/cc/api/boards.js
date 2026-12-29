@@ -8,8 +8,9 @@
 const { httpError } = require('../auth/httpError');
 const { createRateLimiter } = require('../auth/rateLimit');
 const { displayNameOf } = require('../people');
+const db = require('../db');
 const store = require('../boards/store');
-const { readPost, isBoard } = require('../boards/rules');
+const { readPost, isBoard, photoUrlOf } = require('../boards/rules');
 const { toPost } = require('../boards/mapPost');
 const { requireUser, requireApprovedUser } = require('./requireUser');
 const safety = require('./safety');
@@ -45,6 +46,16 @@ exports.create = async (req, res) => {
   const post = readPost(req.body);
   if (!postLimiter.check(userId).ok) {
     throw httpError(429, 'slow-down', 'That is a lot of posts at once. Try again in a while.');
+  }
+  if (post.kind === 'housing' && post.details.imageId) {
+    const { rows } = await db.query(
+      'select url from uploaded_images where image_id = $1 and user_id = $2',
+      [post.details.imageId, userId]
+    );
+    if (!rows[0]) {
+      throw httpError(400, 'photo-invalid', 'That photo could not be saved. Upload it again.');
+    }
+    post.details.imageUrl = photoUrlOf(rows[0].url);
   }
   const row = await store.create({ ...post, authorId: userId, authorName: displayNameOf(user) });
   res.status(201).json({ post: toPost(row, userId) });
