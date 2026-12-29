@@ -151,6 +151,26 @@ maybe('board routes', () => {
     ]);
   });
 
+  it('keeps the photo a student uploaded with a housing post', async () => {
+    const imageId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    const imageUrl = 'https://sharetribe.imgix.net/college-area-room.jpg';
+    const posted = await call(boards.create, POSTER, {
+      body: {
+        kind: 'housing',
+        title: 'Private room in a 3-bedroom',
+        place: 'College Area',
+        dates: 'Jan–May',
+        rent: '$900/mo',
+        summary: 'Furnished, two roommates.',
+        imageId,
+        imageUrl,
+      },
+    });
+    expect(posted.post).toMatchObject({ title: 'Private room in a 3-bedroom', image: imageUrl, mine: true });
+    const [seen] = ours(await boardOf('housing', READER));
+    expect(seen).toMatchObject({ id: posted.post.id, image: imageUrl, mine: false });
+  });
+
   it('refuses a post with a blank answer, and a board that does not exist', async () => {
     await expect(
       call(boards.create, POSTER, { body: { ...job, summary: '' } })

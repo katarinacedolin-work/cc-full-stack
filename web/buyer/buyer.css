@@ -280,6 +280,9 @@
 .ticket-chat .chat-header .back-button { flex: 0 0 auto; }
 .job-post-form { margin-bottom: 22px; }
 .job-post-form h3 { margin-bottom: 6px; }
+.housing-photo-field { display: grid; gap: 8px; }
+.housing-photo-preview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; background: var(--line); }
+.housing-photo-field input[type="file"] { width: 100%; }
 .board-detail { display: grid; gap: 8px; max-width: 720px; }
 .board-detail-visual { display: grid; place-items: center; min-height: 220px; border-radius: 28px; }
 .board-detail-visual .board-card-emoji { font-size: 88px; }

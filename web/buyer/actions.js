@@ -292,7 +292,13 @@ Object.assign(ACTIONS, {
   /* Job Board and Housing */
 
   "toggle-job-form": update(() => ({ jobFormOpen: !state.jobFormOpen })),
-  "toggle-housing-form": update(() => ({ housingFormOpen: !state.housingFormOpen })),
+  "toggle-housing-form": update(() => ({
+    housingFormOpen: !state.housingFormOpen,
+    housingPhotoUrl: "",
+    housingPhotoId: "",
+    housingPhotoUploading: false,
+  })),
+  "remove-housing-photo": update(() => ({ housingPhotoUrl: "", housingPhotoId: "", housingPhotoUploading: false })),
   "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false }),
   "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
   "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false }),
@@ -352,8 +358,21 @@ Object.assign(FORMS, {
     showToast("Your job is on the board.");
   },
   "post-housing": async (fields) => {
-    await api.postHousing(fields);
-    state.housingFormOpen = false;
+    if (state.housingPhotoUploading) {
+      showToast("Wait for the photo to finish uploading.", "error");
+      return;
+    }
+    await api.postHousing({
+      ...fields,
+      imageUrl: state.housingPhotoUrl,
+      imageId: state.housingPhotoId,
+    });
+    Object.assign(state, {
+      housingFormOpen: false,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+    });
     await refresh("housing");
     showToast("Your place is on the board.");
   },
@@ -460,6 +479,42 @@ if (!IS_SELLER) {
     await load("conversations", "notifications", "orders");
     showChanges(BUYER_LIVE_VIEWS);
   }));
+
+  /* A housing photo is uploaded as soon as it is chosen, so a redraw does not lose the file. */
+  document.addEventListener("change", (event) => {
+    if (event.target.id !== "housing-photo") return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    run(async () => {
+      if (!file.type.startsWith("image/")) {
+        showToast("Choose a photo.", "error");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast("Photos must be 10 MB or smaller.", "error");
+        return;
+      }
+      const drafts = formDrafts();
+      state.housingPhotoUploading = true;
+      render();
+      restoreFormDrafts(drafts);
+      try {
+        const image = await api.uploadListingImage(file);
+        if (!image?.url || !image?.id) throw new Error("Could not upload that photo.");
+        state.housingPhotoUrl = image.url;
+        state.housingPhotoId = image.id;
+      } catch (error) {
+        state.housingPhotoUrl = "";
+        state.housingPhotoId = "";
+        showToast(error.message || "Could not upload that photo.", "error");
+      } finally {
+        const kept = formDrafts();
+        state.housingPhotoUploading = false;
+        render();
+        restoreFormDrafts(kept);
+      }
+    });
+  });
 
   /* Ctrl or ⌘ K jumps to search. */
   document.addEventListener("keydown", (event) => {

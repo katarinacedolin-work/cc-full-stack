@@ -41,6 +41,26 @@ const priceOf = value => {
 
 const incomplete = message => httpError(400, 'post-incomplete', message);
 
+// A housing photo is the link returned by the image upload. Anything else is refused, so a
+// post cannot point the board at a script or a page.
+const photoUrlOf = value => {
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (!url) return '';
+  if (url.length > 2000 || !/^https:\/\/[^\s]+$/i.test(url)) {
+    throw httpError(400, 'photo-invalid', 'That photo could not be saved. Upload it again.');
+  }
+  return url;
+};
+
+const photoIdOf = value => {
+  const id = typeof value === 'string' ? value.trim() : '';
+  if (!id) return '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw httpError(400, 'photo-invalid', 'That photo could not be saved. Upload it again.');
+  }
+  return id;
+};
+
 const readForm = (kind, body) => {
   const answers = {};
   for (const [field, max] of Object.entries(FIELDS[kind])) {
@@ -52,6 +72,15 @@ const readForm = (kind, body) => {
     answers[field] = value;
   }
   const { title, summary, ...details } = answers;
+  if (kind === 'housing') {
+    const imageUrl = photoUrlOf(body.imageUrl);
+    const imageId = photoIdOf(body.imageId);
+    if (imageUrl) details.imageUrl = imageUrl;
+    if (imageId) details.imageId = imageId;
+    if (Boolean(imageUrl) !== Boolean(imageId)) {
+      throw httpError(400, 'photo-invalid', 'That photo could not be saved. Upload it again.');
+    }
+  }
   return { title, summary, details };
 };
 
@@ -92,3 +121,4 @@ exports.readPost = (body = {}) => {
 
 exports.isBoard = kind => Object.prototype.hasOwnProperty.call(DAYS_ON_BOARD, kind);
 exports.DAYS_ON_BOARD = DAYS_ON_BOARD;
+exports.photoUrlOf = photoUrlOf;
