@@ -224,7 +224,7 @@ function homeView() {
     <div class="mode-card shop"><div class="eyebrow">Products</div><h3>Made on campus.</h3><p>Browse products made by other students at SDSU.</p><button class="secondary-button" data-view="shop">Browse products ${icon("arrow")}</button></div>
   </section>
 
-  ${listingScrollSection("Popular on campus", popular, { view: "search", label: "See all" })}
+  ${listingScrollSection("Popular on campus", popular, { view: "book", label: "See all" })}
   ${storeScrollSection("Campus stores", featuredStores, { view: "stores", label: "All stores" })}
   ${listingScrollSection("Book again", bookAgain, { view: "you", label: "View bookings" })}
 
