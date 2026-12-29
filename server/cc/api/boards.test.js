@@ -242,6 +242,47 @@ maybe('board routes', () => {
     });
   });
 
+  it('lets the author edit a job, and shows the new title on the board', async () => {
+    const readerChangedBefore = await notifications.changedAt(READER);
+    const edited = await call(boards.update, POSTER, {
+      params: { id: jobId },
+      body: { ...job, title: 'Move-out helper', pay: '$22/hr' },
+    });
+    expect(edited.post).toMatchObject({
+      id: jobId,
+      title: 'Move-out helper',
+      price: '$22/hr',
+      mine: true,
+    });
+    const [seen] = ours(await boardOf('job', READER)).filter(post => post.id === jobId);
+    expect(seen).toMatchObject({ title: 'Move-out helper', price: '$22/hr', mine: false });
+
+    const { conversations: inbox } = await call(conversations.list, POSTER, {
+      query: { side: 'buyer' },
+    });
+    expect(inbox.map(conversation => conversation.context)).toContain('Move-out helper');
+    const { conversations: readerInbox } = await call(conversations.list, READER, {
+      query: { side: 'buyer' },
+    });
+    expect(readerInbox.map(conversation => conversation.context)).toContain('Move-out helper');
+    expect(await notifications.changedAt(READER)).not.toBe(readerChangedBefore);
+  });
+
+  it('does not let someone else edit a post, or edit a ticket post', async () => {
+    await expect(
+      call(boards.update, READER, { params: { id: jobId }, body: { ...job, title: 'Not yours' } })
+    ).rejects.toMatchObject({ status: 404, code: 'post-not-found' });
+    await expect(
+      call(boards.update, POSTER, {
+        params: { id: ticketId },
+        body: { kind: 'ticket', ticketKind: 'resell', event: 'Boise State', price: '30' },
+      })
+    ).rejects.toMatchObject({ status: 404, code: 'post-not-found' });
+    expect(ours(await boardOf('job', READER)).find(post => post.id === jobId).title).toBe(
+      'Move-out helper'
+    );
+  });
+
   it('only lets the author take a post down', async () => {
     await expect(call(boards.remove, READER, { params: { id: jobId } })).rejects.toMatchObject({
       status: 404,
@@ -263,10 +304,10 @@ maybe('board routes', () => {
     const { conversations: inbox } = await call(conversations.list, POSTER, {
       query: { side: 'buyer' },
     });
-    expect(inbox.map(conversation => conversation.context)).toContain('Move-in helper');
+    expect(inbox.map(conversation => conversation.context)).toContain('Move-out helper');
 
     const reply = await call(conversations.send, POSTER, {
-      params: { id: inbox.find(conversation => conversation.context === 'Move-in helper').id },
+      params: { id: inbox.find(conversation => conversation.context === 'Move-out helper').id },
       body: { text: 'It is filled, sorry!' },
     });
     expect(reply.conversation.messages.at(-1)).toMatchObject({ from: 'me' });

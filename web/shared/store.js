@@ -95,6 +95,7 @@ const NAVIGATION_DEFAULTS = {
   /* Post forms on the boards close when someone leaves the page, so they never come back half-open. */
   jobFormOpen: false,
   housingFormOpen: false,
+  editingBoardPostId: null,
   ticketPostKind: null
 };
 

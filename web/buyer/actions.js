@@ -320,12 +320,14 @@ Object.assign(ACTIONS, {
     document.querySelector("#sdsu-jobs")?.scrollIntoView({ block: "start" });
   },
   "toggle-housing-form": update(() => ({ housingFormOpen: !state.housingFormOpen })),
-  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false }),
+  "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false, editingBoardPostId: null }),
   "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
-  "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false }),
+  "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false, editingBoardPostId: null }),
   "open-agent": (target) => setView("housing", { selectedAgentId: target.dataset.id, selectedHousingId: null, selectedApartmentId: null, housingFormOpen: false }),
   "open-apartment": (target) => setView("housing", { selectedApartmentId: target.dataset.id, selectedHousingId: null, selectedAgentId: null, housingFormOpen: false }),
-  "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null })),
+  "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null, editingBoardPostId: null })),
+  "edit-board-post": update((target) => ({ editingBoardPostId: target.dataset.id })),
+  "cancel-board-edit": update(() => ({ editingBoardPostId: null })),
   /* Takes down one of your own posts: a job, a place or a ticket post. */
   "remove-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
@@ -383,6 +385,18 @@ Object.assign(FORMS, {
     state.housingFormOpen = false;
     await refresh("housing");
     showToast("Your place is on the board.");
+  },
+  "edit-job": async (fields, form) => {
+    await api.updateBoardPost(form.dataset.id, fields);
+    state.editingBoardPostId = null;
+    await refresh("jobs", "conversations");
+    showToast("Your job was updated.");
+  },
+  "edit-housing": async (fields, form) => {
+    await api.updateBoardPost(form.dataset.id, fields);
+    state.editingBoardPostId = null;
+    await refresh("housing", "conversations");
+    showToast("Your place was updated.");
   },
   "post-ticket": async (fields, form) => {
     await api.postTicket({ ...fields, kind: form.dataset.kind });
@@ -462,9 +476,9 @@ const DEEP_LINKS = {
   listing: (id) => openListing(id),
   store: (id) => openStore(id),
   seller: (id) => setView("seller", { selectedSellerId: id }),
-  job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null }),
+  job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null, editingBoardPostId: null }),
   "campus-job": (id) => setView("jobs", { selectedCampusJobId: id, selectedJobId: null }),
-  housing: (id) => setView("housing", { selectedHousingId: id }),
+  housing: (id) => setView("housing", { selectedHousingId: id, editingBoardPostId: null }),
   agent: (id) => setView("housing", { selectedAgentId: id }),
   apartment: (id) => setView("housing", { selectedApartmentId: id }),
   "school-service": (id) => setView("school-service", { selectedSchoolServiceId: id })

@@ -51,6 +51,29 @@ exports.create = async (req, res) => {
 };
 
 /**
+ * PATCH /api/cc/board-posts/:id
+ * Changes your own job or housing post. The same answers are required as when posting it.
+ * Conversations already open about it pick up the new title.
+ */
+exports.update = async (req, res) => {
+  const { userId } = await requireApprovedUser(req, res);
+  const existing = await store.findOpen(req.params.id);
+  if (!existing || existing.author_id !== userId || !['job', 'housing'].includes(existing.kind)) {
+    throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
+  }
+  const post = readPost({ ...req.body, kind: existing.kind });
+  const row = await store.update({
+    id: existing.id,
+    authorId: userId,
+    title: post.title,
+    summary: post.summary,
+    details: post.details,
+  });
+  if (!row) throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
+  res.json({ post: toPost(row, userId) });
+};
+
+/**
  * DELETE /api/cc/board-posts/:id
  * Takes your own post off its board. Conversations about it stay in both inboxes.
  */
