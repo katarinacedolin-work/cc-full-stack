@@ -108,9 +108,30 @@ exports.error = (e, code, data, options = {}) => {
     });
   }
   // Let's log always to stdout
-  console.error(e);
+  console.error(exports.printable(e));
   console.error(code);
   console.error(data);
+};
+
+/**
+ * An error as it is safe to print. Errors from the Sharetribe SDKs are HTTP client errors that
+ * hold the whole request, including the Authorization header with the user's access token.
+ * Printing one would put that token in the server logs, so only what explains the failure is kept.
+ *
+ * @param {*} e
+ * @returns {*} the error itself, or a short copy without the request and response
+ */
+exports.printable = e => {
+  if (!e || typeof e !== 'object') return e;
+  const fromHttpClient = e.isAxiosError || e.request || e.config || e.response;
+  if (!fromHttpClient) return e;
+  const copy = new Error(e.message);
+  copy.name = e.name || 'Error';
+  copy.stack = e.stack;
+  copy.status = e.status ?? e.response?.status;
+  copy.code = e.code;
+  copy.apiErrors = responseApiErrorInfo(e);
+  return copy;
 };
 
 exports.devLogger = (...args) => {

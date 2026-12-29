@@ -36,6 +36,7 @@
     "passport-google-oauth": "^2.0.0",
     "patch-package": "^8.0.1",
     "path-to-regexp": "^8.4.2",
+    "pg": "^8.23.1",
     "postinstall-postinstall": "^2.1.0",
     "prop-types": "^15.8.1",
     "react": "^18.3.1",
@@ -54,6 +55,7 @@
     "remark-parse": "^9.0.0",
     "remark-rehype": "^8.1.0",
     "seedrandom": "^3.0.5",
+    "sharetribe-flex-integration-sdk": "^1.14.1",
     "sharetribe-flex-sdk": "^1.24.2",
     "sitemap": "^9.0.1",
     "smoothscroll-polyfill": "^0.4.0",
@@ -148,7 +150,20 @@
   },
   "resolutions": {
     "moment": "^2.31.0",
-    "@babel/helper-compilation-targets/lru-cache": "5.1.1"
+    "@babel/helper-compilation-targets/lru-cache": "5.1.1",
+    "axios": "^1.22.0",
+    "follow-redirects": "^1.16.3",
+    "cross-spawn": "^7.1.1",
+    "**/find-yarn-workspace-root/micromatch": "^4.0.8",
+    "braces": "^3.0.3",
+    "**/micromatch/picomatch": "^2.3.2",
+    "**/anymatch/picomatch": "^2.3.2",
+    "**/readdirp/picomatch": "^2.3.2",
+    "**/normalize-package-data/semver": "^5.7.3",
+    "**/jsonwebtoken/semver": "^7.8.6",
+    "**/react-router/path-to-regexp": "^1.9.0",
+    "**/patch-package/semver": "^7.8.6",
+    "**/patch-package/yaml": "^2.8.3"
   },
   "jest": {
     "roots": [
@@ -225,6 +240,10 @@
     "test-ci": "yarn run test-server --runInBand && node scripts/test.js --runInBand",
     "start": "node server/index.js",
     "dev-server": "cross-env-shell NODE_ENV=development PORT=4000 REACT_APP_MARKETPLACE_ROOT_URL=http://localhost:4000 \"yarn run build&&nodemon --watch server server/index.js\"",
+    "dev-cc": "cross-env NODE_ENV=development PORT=4000 REACT_APP_MARKETPLACE_ROOT_URL=http://localhost:4000 nodemon --watch server server/cc/web.js",
+    "dev-cc-worker": "cross-env NODE_ENV=development nodemon --watch server server/cc/worker.js",
+    "dev-cc-migrate": "cross-env NODE_ENV=development node server/cc/db/migrate.js",
+    "dev-cc-seed": "cross-env NODE_ENV=development node server/cc/db/seedDirectory.js",
     "test-server": "jest --roots ./server --testMatch='**/server/**/*.test.js' --testEnvironment=node",
     "heroku-postbuild": "yarn run build",
     "postinstall": "patch-package",

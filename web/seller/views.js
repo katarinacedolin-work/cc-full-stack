@@ -16,6 +16,14 @@ const LISTING_STATUS_LABELS = { active: "Active", paused: "Paused", draft: "Draf
 /** The response-time goals a seller can pick, and the short form shown on the dashboard. */
 const RESPONSE_GOALS = { "under an hour": "Under 1h", "a few hours": "Few hours", "same day": "Same day", "a day": "1 day" };
 
+/** The platform fee as a phrase such as "3.6% with a $0.30 minimum", from the Console commission. Null when it isn't known. */
+function platformFeePhrase() {
+  const fee = state.config?.platformFee;
+  if (!fee || fee.percentage == null) return null;
+  const minimum = fee.minimumAmount > 0 ? ` with a ${money(fee.minimumAmount / 100)} minimum` : "";
+  return `${fee.percentage}%${minimum}`;
+}
+
 const SOURCE_COLORS = ["var(--cobalt)", "var(--lilac)", "var(--coral)", "var(--butter)"];
 const NO_STATS = { views: 0, saves: 0, messages: 0, orders: 0 };
 
@@ -35,7 +43,7 @@ const lowStockListings = () => myListings().filter(isRunningLow);
 function orderWhen(order) {
   const day = dayLabel(dateKey(new Date(order.updatedAt)));
   if (order.status === "cancelled") return `Cancelled · ${day}`;
-  if (order.status === "completed") return `${order.kind === "service" ? "Session held" : order.kind === "ticket" ? "Scanned at the door" : "Picked up"} · ${day}`;
+  if (order.status === "completed") return `${order.kind === "service" ? "Session held" : order.kind === "ticket" ? (order.ticketStatus === "used" ? "Scanned at the door" : "Not scanned") : "Picked up"} · ${day}`;
   return order.date ? slotLabel(order) : order.when || "";
 }
 
@@ -43,9 +51,10 @@ const sellerSettingsRow = (key, title, body) => settingsRow(data.sellerSettings[
 
 function orderStatusLabel(order) {
   if (order.status === "requested") return order.kind === "service" ? "Booking request" : "New order";
-  if (order.status === "confirmed") return order.kind === "service" ? "Upcoming" : "Accepted";
+  if (order.status === "confirmed") return order.kind === "service" ? "Upcoming" : order.kind === "ticket" ? "Valid ticket" : "Paid";
   if (order.status === "ready") return "Ready for pickup";
   if (order.status === "completed") return "Completed";
+  if (order.status === "disputed") return "Problem reported";
   return "Cancelled";
 }
 
@@ -55,11 +64,11 @@ function statusPill(status, label) {
 
 function buyerAvatar(person) {
   const personId = person.buyer || person.name || person.id;
-  return personMark("span", `mini-avatar buyer-avatar ${person.accent || "lilac"}`, person.initials, personId);
+  return personMark("span", `mini-avatar buyer-avatar ${accentClass(person.accent, "lilac")}`, person.initials, personId);
 }
 
 function listingThumb(listing) {
-  return `<span class="activity-thumb ${listing?.accent || "lilac"}">${listing?.emoji || "✦"}</span>`;
+  return `<span class="activity-thumb ${accentClass(listing?.accent, "lilac")}">${emojiHtml(listing?.emoji, "✦")}</span>`;
 }
 
 function deltaHtml(delta) {
@@ -90,14 +99,13 @@ function sellerPreviewBanner() {
   return `<div class="seller-preview-banner"><span>${icon("eye")} You're previewing what buyers see. Buyer actions are disabled here.</span><button type="button" class="text-button" data-action="seller-exit-preview">${icon("chevron-left")} Back to Seller Hub</button></div>`;
 }
 
-function premiumBanner(title, body, cta) {
-  if (data.sellerSettings.premium) return `<section class="sell-hero seller-premium"><div class="eyebrow">Premium</div><h2>Premium is on.</h2><p>${body}</p><button class="primary-button" data-action="seller-premium">Manage Premium ${icon("arrow")}</button></section>`;
-  return `<section class="sell-hero seller-premium"><div class="eyebrow">Premium</div><h2>${title}</h2><p>${body}</p><button class="primary-button" data-action="seller-premium">${cta} ${icon("arrow")}</button></section>`;
+/** Premium is hidden in v1. */
+function premiumBanner() {
+  return "";
 }
 
 function openPremiumModal() {
-  const on = data.sellerSettings.premium;
-  renderModal(`<div class="eyebrow">Premium</div><h2>${on ? "Premium is on." : "Turn a good profile into a full storefront."}</h2><p class="muted">Premium adds featured placement, extra profile sections, a badge buyers can see before they message you and a clearer view of who is looking at your listings.</p><div class="trust-note">Premium is a demo. Nothing is charged.</div><div class="modal-actions"><button class="ghost-button" data-action="close-modal">${on ? "Close" : "Not now"}</button><button class="${on ? "danger-button" : "primary-button"}" data-action="seller-toggle-premium">${on ? "Turn off Premium" : "Turn on Premium"}</button></div>`);
+  closeModal();
 }
 
 /* ---------- Dashboard ---------- */
@@ -128,8 +136,8 @@ function dashboardAttention() {
 
 function storefrontPreview(seller) {
   const listings = myListings().filter((listing) => listingStatus(listing) === "active").slice(0, 2);
-  const rows = listings.map((listing) => `<button type="button" class="storefront-listing" data-action="seller-preview-listing" data-id="${listing.id}">${listingThumb(listing)}<span class="attention-copy"><strong>${escapeHtml(listing.title)}</strong><span class="muted small">${money(listing.price)} · ${listing.kind === "service" ? "Book" : "Shop"}</span></span></button>`).join("");
-  return `<button type="button" class="storefront-seller" data-action="seller-preview-profile">${personMark("span", "seller-avatar dash-avatar", seller.initials, seller.id)}<span class="attention-copy"><strong>${escapeHtml(seller.name)}</strong><span class="storefront-handle"><span class="muted small">${escapeHtml(seller.handle)}</span>${studentVerifiedPill()}</span><span class="storefront-bio">${escapeHtml(seller.bio)}</span></span><span class="storefront-rating">${seller.rating} ★</span></button>${rows}`;
+  const rows = listings.map((listing) => `<button type="button" class="storefront-listing" data-action="seller-preview-listing" data-id="${listing.id}">${listingThumb(listing)}<span class="attention-copy"><strong>${escapeHtml(listing.title)}</strong><span class="muted small">${money(listing.price)} · ${listing.kind === "service" ? "Book" : listing.kind === "ticket" ? "Tickets" : "Shop"}</span></span></button>`).join("");
+  return `<button type="button" class="storefront-seller" data-action="seller-preview-profile">${personMark("span", "seller-avatar dash-avatar", seller.initials, seller.id)}<span class="attention-copy"><strong>${escapeHtml(seller.name)}</strong><span class="storefront-handle"><span class="muted small">${escapeHtml(seller.handle)}</span>${studentVerifiedPill()}</span><span class="storefront-bio">${escapeHtml(seller.bio)}</span></span></button>${rows}`;
 }
 
 function recentOrderRow(order) {
@@ -157,8 +165,8 @@ function sellerDashboardView() {
     <div class="snapshot-grid">
       ${snapshotCard({ tone: "coral", label: "This month", value: `$${formatNumber(month.earnings)}`, delta: { direction: change >= 0 ? "up" : "down", value: Math.abs(change) }, hint: "from last month" })}
       ${snapshotCard({ tone: "lilac", label: "Active listings", value: String(active.length), hint: `${plural(kinds.length, "type", "types")}: ${escapeHtml(kinds.join(" + "))}` })}
-      ${snapshotCard({ tone: "butter", label: "Completed", value: String(seller.completed), hint: "All-time transactions" })}
-      ${snapshotCard({ tone: "mint", label: "Response time", value: RESPONSE_GOALS[seller.response] || escapeHtml(seller.response), hint: `Usually replies in ${escapeHtml(seller.response)}` })}
+      ${snapshotCard({ tone: "butter", label: "Completed", value: String(data.sellerOrders.filter((order) => order.status === "completed").length), hint: "All-time transactions" })}
+      ${snapshotCard({ tone: "mint", label: "Response time", value: RESPONSE_GOALS[seller.response] || "Not set", hint: seller.response ? `Usually replies in ${escapeHtml(seller.response)}` : "Set a goal in your profile" })}
     </div>
     <div class="seller-dash-grid">
       <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Needs attention</div><h2>Keep momentum.</h2></div><button class="text-button" data-view="seller-orders">View orders ${icon("arrow")}</button></div>${dashboardAttention()}</section>
@@ -228,7 +236,7 @@ function listingManageCard(listing) {
   const stats = statsFor(listing.id);
   const fact = listingAvailabilityFact(listing);
   const note = listingNote(listing);
-  const kindLabel = listing.kind === "service" ? "Service" : "Product";
+  const kindLabel = listing.kind === "service" ? "Service" : listing.kind === "ticket" ? "Event" : "Product";
   return `<article class="listing-manage tone-${listingTone(listing)}">
     <div class="listing-manage-identity">
       ${listingThumb(listing)}
@@ -278,13 +286,13 @@ function sellerListingsView() {
     ? groups.map((group) => `<section class="listing-group">${group.title ? `<div class="listing-group-head"><h2>${group.title}</h2></div>` : ""}<div class="listing-manage-list">${columnHead(group.items)}${group.items.map(listingManageCard).join("")}</div></section>`).join("")
     : "";
   const empty = all.length
-    ? `<div class="empty-state"><div class="empty-shape">⌁</div><h3>Nothing matches.</h3><p class="muted">Try another status, or clear the type and search filters.</p><button class="ghost-button" data-action="seller-clear-listing-filters">Clear filters</button></div>`
+    ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Nothing matches.</h3><p class="muted">Try another status, or clear the type and search filters.</p><button class="ghost-button" data-action="seller-clear-listing-filters">Clear filters</button></div>`
     : `<div class="empty-state"><div class="empty-shape">＋</div><h3>No listings yet.</h3><p class="muted">Add a service or product. You can publish it now or keep it as a draft.</p><button class="primary-button" data-view="seller-new">${icon("plus")} New listing</button></div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Listings", sub: "What you offer, and whether buyers can see it.", actions: `<button class="primary-button" data-view="seller-new">${icon("plus")} New listing</button>` })}
     ${tabBar(tabs, ui.listingsTab, "seller-set-listings-tab", true)}
     <div class="listings-toolbar">
       <form class="global-search listings-search">${icon("search")}<input id="seller-listings-search-input" data-live="listingsQuery" type="search" value="${escapeHtml(state.listingsQuery)}" placeholder="Search by name or category" aria-label="Search your listings" autocomplete="off" /></form>
-      <div class="listings-filter listings-filter-type"><span>Type</span><div class="segmented" role="group" aria-label="Listing type"><button type="button" class="segment ${ui.listingsKind === "all" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="all">All</button><button type="button" class="segment ${ui.listingsKind === "service" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="service">Services</button><button type="button" class="segment ${ui.listingsKind === "product" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="product">Products</button></div></div>
+      <div class="listings-filter listings-filter-type"><span>Type</span><div class="segmented" role="group" aria-label="Listing type"><button type="button" class="segment ${ui.listingsKind === "all" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="all">All</button><button type="button" class="segment ${ui.listingsKind === "service" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="service">Services</button><button type="button" class="segment ${ui.listingsKind === "product" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="product">Products</button><button type="button" class="segment ${ui.listingsKind === "ticket" ? "active" : ""}" data-action="seller-set-listings-kind" data-kind="ticket">Events</button></div></div>
     </div>
     <div class="section-header seller-result-row"><span class="result-count">${narrowed || ui.listingsTab !== "all" ? `${filtered.length} of ${all.length}` : plural(filtered.length, "listing")}</span>${narrowed || ui.listingsTab !== "all" ? `<button class="text-button" data-action="seller-clear-listing-filters">Show everything</button>` : ""}</div>
     ${list || empty}`;
@@ -298,7 +306,7 @@ function openDeleteListingModal(listing) {
 function draftListing() {
   const listing = getListing(state.seller.editListingId);
   const draft = state.seller.draft;
-  const product = listing.kind === "service" ? {} : { condition: draft.condition, availability: draft.availability };
+  const product = listing.kind === "product" ? { condition: draft.condition, availability: draft.availability } : {};
   return { ...listing, ...product, title: draft.title || "Untitled listing", category: draft.category, price: Number(draft.price) || 0, unit: draft.unit, description: draft.description, emoji: draft.emoji || listing.emoji, accent: draft.accent };
 }
 
@@ -307,30 +315,40 @@ function sellerListingEditView() {
   const draft = state.seller.draft;
   if (!listing || !draft) return sellerListingsView();
   const service = listing.kind === "service";
+  const ticket = listing.kind === "ticket";
+  const kindName = service ? "service" : ticket ? "event" : "product";
   const stats = statsFor(listing.id);
   const store = myStore();
   const collectionOptions = `<option value="">No collection</option>${(store?.collections || []).map((collection) => `<option ${collection.name === draft.collection ? "selected" : ""}>${escapeHtml(collection.name)}</option>`).join("")}`;
   const statusChoice = ["active", "paused", "draft"].map((status) => `<button type="button" class="segment ${draft.status === status ? "active" : ""}" data-action="seller-set-draft-status" data-status="${status}">${LISTING_STATUS_LABELS[status]}</button>`).join("");
   const swatches = ACCENTS.map((accent) => `<button type="button" class="swatch ${accent} ${draft.accent === accent ? "active" : ""}" data-action="seller-set-draft-accent" data-accent="${accent}" aria-label="${accent} cover"></button>`).join("");
-  const hoursNote = `<div class="field full"><label>When buyers can book</label><p class="field-note">This ${durationMinutes(listing)}-minute service uses your weekly hours. Buyers choose a day, then a time that fits.</p><button type="button" class="ghost-button" data-view="seller-availability">${icon("calendar")} Edit weekly hours</button></div>`;
   const productFields = `<div class="field"><label for="edit-qty">Quantity in stock</label><input id="edit-qty" type="number" min="0" data-draft="quantityAvailable" value="${escapeHtml(draft.quantityAvailable)}" /><span class="field-note">Set to 0 to mark it sold out.</span></div>
     <div class="field"><label for="edit-condition">Condition</label><select id="edit-condition" data-draft="condition">${selectOptions(listing.merchandiseType === "new" ? ["New", "Made to order", "Digital download"] : ["Like new", "Good condition", "Fair condition"], draft.condition)}</select></div>
     <div class="field full"><label for="edit-availability">Pickup or delivery line</label><input id="edit-availability" data-draft="availability" value="${escapeHtml(draft.availability)}" /></div>`;
-  return `${sellerHeader({ eyebrow: `Edit ${service ? "service" : "product"}`, title: escapeHtml(listing.title), sub: `${escapeHtml(store?.name || "")} · last saved in this demo session`, back: { view: "seller-listings", label: "Back to listings" }, actions: `<button class="ghost-button" data-action="seller-preview-listing" data-id="${listing.id}">${icon("eye")} View as buyer</button>` })}
+  const ticketFields = `<div class="field"><label for="edit-event-date">Date</label><input id="edit-event-date" type="date" required data-draft="eventDate" value="${escapeHtml(draft.eventDate)}" /></div>
+    <div class="field"><label for="edit-event-time">Start time</label><input id="edit-event-time" type="time" required data-draft="eventTime" value="${escapeHtml(draft.eventTime)}" /></div>
+    <div class="field"><label for="edit-venue">Where it is</label><input id="edit-venue" required maxlength="80" data-draft="venue" value="${escapeHtml(draft.venue)}" /></div>
+    <div class="field"><label for="edit-host">Hosted by</label><input id="edit-host" maxlength="60" data-draft="host" value="${escapeHtml(draft.host)}" /><span class="field-note">Your club or organization. Leave it empty to show your own name.</span></div>
+    <div class="field"><label for="edit-qty">Tickets left</label><input id="edit-qty" type="number" min="0" data-draft="quantityAvailable" value="${escapeHtml(draft.quantityAvailable)}" /><span class="field-note">Set to 0 to stop sales.</span></div>
+    <div class="field full"><p class="field-note">Times are San Diego time. If the date changes, tell the people who already bought a ticket. You can refund any ticket that has not been scanned from its order.</p></div>`;
+  const categoryField = ticket ? "" : `<div class="field"><label for="edit-category">Category</label><select id="edit-category" data-draft="category">${selectOptions(service ? SERVICE_CATEGORIES : PRODUCT_CATEGORIES, draft.category)}</select></div>`;
+  const unitField = ticket ? "" : `<div class="field"><label for="edit-unit">${service ? "Duration or unit" : "Unit or size"}</label><input id="edit-unit" data-draft="unit" value="${escapeHtml(draft.unit)}" /></div>`;
+  const meetingField = ticket ? "" : `<div class="field full"><label for="edit-meeting">${service ? "Where it happens" : "Handoff location"}</label><input id="edit-meeting" data-draft="meeting" value="${escapeHtml(draft.meeting)}" /></div>`;
+  return `${sellerHeader({ eyebrow: `Edit ${kindName}`, title: escapeHtml(listing.title), sub: escapeHtml(store?.name || ""), back: { view: "seller-listings", label: "Back to listings" }, actions: `<button class="ghost-button" data-action="seller-preview-listing" data-id="${listing.id}">${icon("eye")} View as buyer</button>` })}
     <div class="editor-layout">
       <form class="form-card editor-form" data-form="seller-save-listing">
         <div class="editor-status"><span class="small muted">Visibility</span><div class="segmented">${statusChoice}</div></div>
         <div class="form-grid">
           <div class="field full"><label for="edit-title">Title</label><input id="edit-title" required maxlength="70" data-draft="title" value="${escapeHtml(draft.title)}" /></div>
-          <div class="field"><label for="edit-category">Category</label><select id="edit-category" data-draft="category">${selectOptions(service ? SERVICE_CATEGORIES : PRODUCT_CATEGORIES, draft.category)}</select></div>
-          <div class="field"><label for="edit-price">Price ($)</label><input id="edit-price" type="number" min="1" step="0.5" required data-draft="price" value="${escapeHtml(draft.price)}" /></div>
-          <div class="field"><label for="edit-unit">${service ? "Duration or unit" : "Unit or size"}</label><input id="edit-unit" data-draft="unit" value="${escapeHtml(draft.unit)}" /></div>
+          ${categoryField}
+          <div class="field"><label for="edit-price">Price ($)</label><input id="edit-price" type="number" min="1" max="10000" step="0.01" required data-draft="price" value="${escapeHtml(draft.price)}" /></div>
+          ${unitField}
           <div class="field"><label for="edit-emoji">Cover emoji</label><input id="edit-emoji" maxlength="4" data-draft="emoji" value="${escapeHtml(draft.emoji)}" /></div>
           <div class="field full"><label>Cover color</label><div class="swatch-row">${swatches}</div></div>
           <div class="field"><label for="edit-collection">Collection</label><select id="edit-collection" data-draft="collection">${collectionOptions}</select><span class="field-note">Collections are how buyers browse your store.</span></div>
           <div class="field full"><label for="edit-description">Description</label><textarea id="edit-description" required data-draft="description">${escapeHtml(draft.description)}</textarea></div>
-          <div class="field full"><label for="edit-meeting">${service ? "Where it happens" : "Handoff location"}</label><input id="edit-meeting" data-draft="meeting" value="${escapeHtml(draft.meeting)}" /></div>
-          ${service ? hoursNote : productFields}
+          ${meetingField}
+          ${service ? "" : ticket ? ticketFields : productFields}
         </div>
         <div class="button-row form-actions"><button class="primary-button" type="submit">Save changes ${icon("check")}</button><button class="ghost-button" type="button" data-view="seller-listings">Cancel</button><button class="danger-button" type="button" data-action="seller-delete-listing" data-id="${listing.id}">${icon("trash")} Delete</button></div>
       </form>
@@ -360,7 +378,7 @@ const ORDER_TABS = [
 function orderRow(order) {
   const listing = getListing(order.listingId);
   return `<button type="button" class="seller-row seller-row-button tone-${order.status}" data-action="seller-open-order" data-id="${order.id}">
-    <span class="cell cell-main"><span class="row-title">${listingThumb(listing)}<span><span class="activity-title">${escapeHtml(orderListingTitle(order))}</span><span class="activity-sub">${order.kind === "service" ? "Booking" : `Order × ${order.qty}`} · CC-${order.id.slice(-4).toUpperCase()}</span></span></span></span>
+    <span class="cell cell-main"><span class="row-title">${listingThumb(listing)}<span><span class="activity-title">${escapeHtml(orderListingTitle(order))}</span><span class="activity-sub">${order.kind === "service" ? "Booking" : order.kind === "ticket" ? "Ticket" : `Order × ${order.qty}`} · CC-${order.id.slice(-4).toUpperCase()}</span></span></span></span>
     <span class="cell" data-label="Buyer"><span class="buyer-cell">${buyerAvatar(order)} ${escapeHtml(order.buyer)}</span></span>
     <span class="cell" data-label="When"><strong>${escapeHtml(orderWhen(order))}</strong><span class="muted small">Placed ${escapeHtml(timeAgo(order.placedAt))}</span></span>
     <span class="cell" data-label="Amount"><strong>${money(order.amount)}</strong></span>
@@ -392,24 +410,42 @@ function sellerOrdersView() {
 
 function orderTimeline(order) {
   if (order.status === "cancelled") return `<div class="order-cancelled">${icon("close")} <div><strong>Cancelled</strong><span class="muted small">${escapeHtml(order.cancelReason || "This order was cancelled.")}</span></div></div>`;
-  const steps = order.kind === "ticket" ? ["Sold", "Valid", "Used at the door"] : order.kind === "service" ? ["Requested", "Confirmed", "Completed"] : ["Ordered", "Accepted", "Ready for pickup", "Picked up"];
+  const steps = order.kind === "ticket" ? ["Sold", "Valid", "Used at the door"] : order.kind === "service" ? ["Requested", "Confirmed", "Completed"] : ["Paid", "Ready for pickup", "Picked up"];
   const progress = order.kind === "ticket"
     ? { confirmed: 1, completed: 2 }[order.status]
     : order.kind === "service"
     ? { requested: 0, confirmed: 1, completed: 2 }[order.status]
-    : { requested: 0, confirmed: 1, ready: 2, completed: 3 }[order.status];
+    : { confirmed: 0, ready: 1, completed: 2 }[order.status];
   return `<ol class="order-timeline">${steps.map((step, index) => `<li class="${index < progress || order.status === "completed" ? "done" : index === progress ? "current" : ""}"><span class="timeline-dot">${index < progress || order.status === "completed" ? icon("check", 12) : ""}</span><span>${step}</span></li>`).join("")}</ol>`;
 }
 
 function orderActions(order) {
   const id = order.id;
-  if (order.kind === "ticket" && order.status !== "completed") return `<button class="primary-button" data-view="seller-scan">${icon("ticket")} Scan at the door</button>`;
-  if (order.kind === "ticket") return `<p class="muted small">Scanned. This ticket cannot be used again.</p>`;
-  if (order.status === "requested") return `<button class="primary-button" data-action="seller-order-accept" data-id="${id}">${icon("check")} Accept ${order.kind === "service" ? "booking" : "order"}</button><button class="ghost-button" data-action="seller-order-decline" data-id="${id}">Decline</button>`;
-  if (order.status === "confirmed" && order.kind === "service") return `<button class="primary-button" data-action="seller-order-complete" data-id="${id}">${icon("check")} Mark session completed</button><button class="ghost-button" data-action="seller-order-reschedule" data-id="${id}">${icon("calendar")} Reschedule</button><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
-  if (order.status === "confirmed") return `<button class="primary-button" data-action="seller-order-ready" data-id="${id}">${icon("package")} Mark ready for pickup</button><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
-  if (order.status === "ready") return `<button class="primary-button" data-action="seller-order-complete" data-id="${id}">${icon("check")} Mark picked up</button><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
-  if (order.status === "completed") return order.reviewRequested ? `<p class="muted small">${icon("check", 14)} Review requested.</p>` : `<button class="ghost-button" data-action="seller-order-thanks" data-id="${id}">${icon("star")} Ask for a review</button>`;
+  if (order.kind === "ticket" && order.status === "confirmed") {
+    return `<button class="primary-button" data-view="seller-scan">${icon("ticket")} Scan at the door</button>${order.can?.cancel ? `<button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>` : ""}`;
+  }
+  if (order.kind === "ticket" && order.status === "completed") {
+    return `<p class="muted small">${order.ticketStatus === "used" ? "Scanned. This ticket cannot be used again." : "The event is over and this ticket was never scanned. You are still paid for it."}</p>`;
+  }
+  // Products have no accept step after payment — only services wait on the seller.
+  if (order.status === "requested" && order.kind === "service") {
+    return `<button class="primary-button" data-action="seller-order-accept" data-id="${id}">${icon("check")} Accept booking</button><button class="ghost-button" data-action="seller-order-decline" data-id="${id}">Decline</button>`;
+  }
+  if (order.status === "confirmed" && order.kind === "service") {
+    return `<button class="primary-button" data-action="seller-order-complete" data-id="${id}">${icon("check")} Mark session completed</button><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
+  }
+  if (order.status === "confirmed") {
+    return `<button class="primary-button" data-action="seller-order-ready" data-id="${id}">${icon("package")} Mark ready for pickup</button><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
+  }
+  if (order.status === "ready") {
+    return `<p class="muted small">Waiting for the buyer to confirm pickup. They can tap Got it, or report a problem.</p><button class="danger-button" data-action="seller-order-cancel" data-id="${id}">Cancel & refund</button>`;
+  }
+  if (order.status === "completed") {
+    return `<p class="muted small">${icon("check", 14)} Complete. Payout is on its way to Stripe.</p>`;
+  }
+  if (order.status === "disputed") {
+    return `<p class="muted small">Buyer reported a problem. Support will follow up.</p>`;
+  }
   return "";
 }
 
@@ -419,14 +455,14 @@ function sellerOrderView() {
   const listing = getListing(order.listingId);
   const unitPrice = order.amount / (order.qty || 1);
   const payoutLine = order.status === "completed" ? "Added to your balance" : order.status === "cancelled" ? "No payout · refunded" : "Released after completion";
-  return `${sellerHeader({ eyebrow: `${order.kind === "service" ? "Booking" : "Order"} · CC-${order.id.slice(-4).toUpperCase()}`, title: escapeHtml(orderListingTitle(order)), sub: `${escapeHtml(order.buyer)} · placed ${escapeHtml(timeAgo(order.placedAt))}`, back: { action: "seller-back-to-orders", label: "Back to orders" }, actions: `<button class="ghost-button" data-action="seller-message-buyer" data-id="${order.id}">${icon("chat")} Message buyer</button>` })}
+  return `${sellerHeader({ eyebrow: `${order.kind === "service" ? "Booking" : order.kind === "ticket" ? "Ticket" : "Order"} · CC-${order.id.slice(-4).toUpperCase()}`, title: escapeHtml(orderListingTitle(order)), sub: `${escapeHtml(order.buyer)} · placed ${escapeHtml(timeAgo(order.placedAt))}`, back: { action: "seller-back-to-orders", label: "Back to orders" }, actions: `<button class="ghost-button" data-action="seller-message-buyer" data-id="${order.id}">${icon("chat")} Message buyer</button>` })}
     <div class="order-layout">
       <section class="order-panel">
-        <div class="order-main-top"><div class="summary-visual" style="border:0;padding:0">${listing ? cardThumb(listing.title, listing.accent, listing.emoji) : ""}<div><strong>${escapeHtml(orderListingTitle(order))}</strong><div class="small muted">${escapeHtml(getStore(listing?.storeId)?.name || "")}</div></div></div>${statusPill(order.status, orderStatusLabel(order))}</div>
+        <div class="order-main-top"><div class="summary-visual" style="border:0;padding:0">${listing ? cardThumb(listing.title, listing.accent, listing.emoji) : ""}<div><strong>${escapeHtml(orderListingTitle(order))}</strong><div class="small muted">${escapeHtml(storeForListing(listing)?.name || "")}</div></div></div>${statusPill(order.status, orderStatusLabel(order))}</div>
         ${orderTimeline(order)}
         <div class="order-detail-card seller-order-details">
-          <div class="order-detail-row"><span>${order.kind === "service" ? "When" : "Pickup"}</span><strong>${escapeHtml(orderWhen(order))}</strong></div>
-          <div class="order-detail-row"><span>${order.kind === "service" ? "Where" : "Handoff spot"}</span><strong>${escapeHtml(listing?.meeting || "Campus")}</strong></div>
+          <div class="order-detail-row"><span>${order.kind === "service" ? "When" : order.kind === "ticket" ? "Event" : "Pickup"}</span><strong>${escapeHtml(order.kind === "ticket" && order.status === "confirmed" ? listing?.availability || "" : orderWhen(order))}</strong></div>
+          <div class="order-detail-row"><span>${order.kind === "product" ? "Handoff spot" : "Where"}</span><strong>${escapeHtml(listing?.meeting || "Campus")}</strong></div>
           <div class="order-detail-row"><span>${order.kind === "service" ? "Length" : "Quantity"}</span><strong>${order.kind === "service" ? escapeHtml(listing?.unit || "") : order.qty}</strong></div>
           <div class="order-detail-row"><span>Buyer</span><strong>${escapeHtml(order.buyer)} · Student verified</strong></div>
           ${order.ticketCode ? `<div class="order-detail-row"><span>Ticket code</span><strong>${escapeHtml(order.ticketCode)}</strong></div>` : ""}
@@ -437,9 +473,9 @@ function sellerOrderView() {
       <aside class="summary-card order-side">
         <div class="eyebrow">Earnings</div>
         <div class="summary-line"><span>${order.kind === "service" ? "Service" : `${money(unitPrice)} × ${order.qty}`}</span><strong>${money(order.amount)}</strong></div>
-        <div class="summary-line"><span>Platform fee</span><strong>$0.00</strong></div>
-        <div class="summary-line total"><span>Your payout</span><strong>${order.status === "cancelled" ? "$0.00" : money(order.amount)}</strong></div>
-        <p class="checkout-disclaimer">${payoutLine}. Payments stay on Campus Connect, so never accept payment in chat.</p>
+        <div class="summary-line"><span>Platform fee</span><strong>−${money(order.platformFee || 0)}</strong></div>
+        <div class="summary-line total"><span>Your payout</span><strong>${order.status === "cancelled" ? "$0.00" : money(order.payout != null ? order.payout : Math.max(0, order.amount - (order.platformFee || 0)))}</strong></div>
+        <p class="checkout-disclaimer">${payoutLine}. ${platformFeePhrase() ? `Fee is ${platformFeePhrase()}, taken from your payout.` : "The platform fee is taken from your payout."} Never accept payment in chat.</p>
         <div class="seller-card buyer-card"><div class="seller-card-main">${buyerAvatar(order)}<div><div class="seller-name">${escapeHtml(order.buyer)}</div><div class="seller-sub">SDSU · Student verified</div></div></div><button class="text-button" data-action="seller-message-buyer" data-id="${order.id}">Message ${icon("arrow")}</button></div>
         <button class="ghost-button full-width" data-action="open-help" style="margin-top:12px">${icon("help")} Get help with this order</button>
       </aside>
@@ -460,9 +496,28 @@ function openRescheduleModal(order, slots) {
 
 /* ---------- Ticket scanning ---------- */
 
+/** One event on the scan page: how many tickets are in, and who else may scan. */
+function doorEventCard(event) {
+  const host = event.role === "host";
+  const open = state.seller.doorEventId === event.listingId;
+  const helpers = event.helpers.length
+    ? `<ul class="door-helper-list">${event.helpers.map((helper) => `<li><span><strong>${escapeHtml(helper.email)}</strong></span><button type="button" class="text-button" data-action="seller-remove-door-helper" data-listing="${event.listingId}" data-email="${escapeHtml(helper.email)}">Remove</button></li>`).join("")}</ul>`
+    : `<p class="muted small">Only you can scan tickets for this event.</p>`;
+  const helperForm = open
+    ? `<form class="door-helper-form" data-form="seller-add-door-helper" data-listing="${event.listingId}"><div class="field"><label for="door-helper-email">Their SDSU email</label><input id="door-helper-email" name="email" type="email" required placeholder="name@sdsu.edu" autocomplete="off" /></div><div class="button-row"><button class="primary-button" type="submit">Add helper</button><button class="ghost-button" type="button" data-action="seller-close-door-helper">Cancel</button></div></form>`
+    : `<button type="button" class="ghost-button" data-action="seller-open-door-helper" data-id="${event.listingId}">${icon("plus")} Add a door helper</button>`;
+  return `<article class="seller-card door-event">
+    <div class="door-event-top"><div><h3>${escapeHtml(event.title)}</h3><p class="muted small">${escapeHtml(event.when)}${host ? "" : " · You are a door helper"}</p></div><div class="door-count"><strong>${event.used} of ${event.sold}</strong><span class="muted small">scanned in</span></div></div>
+    ${host ? `<div class="door-helpers"><div class="eyebrow">Door helpers</div>${helpers}${helperForm}</div>` : ""}
+  </article>`;
+}
+
 function sellerScanView() {
   const result = state.seller.scanResult;
   const banner = result ? `<div class="scan-result ${result.ok ? "is-valid" : "is-used"}"><strong>${escapeHtml(result.title)}</strong><p>${escapeHtml(result.message)}</p></div>` : "";
+  const events = data.door.length
+    ? `<section class="section"><div class="section-header"><h2>Your events</h2></div><div class="door-events">${data.door.map(doorEventCard).join("")}</div></section>`
+    : `<section class="section"><div class="empty-state"><div class="empty-shape">${icon("ticket", 26)}</div><h3>No events to scan for yet.</h3><p class="muted">List tickets for an event you are hosting, or ask a host to add you as a door helper.</p><button class="primary-button" data-action="seller-new-listing">${icon("plus")} List tickets</button></div></section>`;
   return `${sellerHeader({ eyebrow: "At the door", title: "Scan a ticket", sub: "A valid code is marked used. A second scan will not let them in.", back: { view: "seller-orders", label: "Back to orders" } })}
     <div class="scan-layout">
       <section class="scan-stage">
@@ -472,11 +527,12 @@ function sellerScanView() {
         <button class="primary-button" type="button" data-action="seller-start-scan">${icon("ticket")} Start camera</button>
       </section>
       <form class="form-card scan-code-card" data-form="seller-scan-code">
-        <div class="field"><label for="ticket-code">Ticket code</label><input id="ticket-code" name="code" required maxlength="12" placeholder="e.g. CC7K3M9Q" autocomplete="off" /></div>
+        <div class="field"><label for="ticket-code">Ticket code</label><input id="ticket-code" name="code" required maxlength="14" placeholder="e.g. K7M3QX9RTB" autocomplete="off" autocapitalize="characters" /></div>
         ${banner}
         <button class="primary-button" type="submit">Mark used ${icon("check")}</button>
       </form>
-    </div>`;
+    </div>
+    ${events}`;
 }
 
 /* ---------- Analytics ---------- */
@@ -560,19 +616,15 @@ function sellerAnalyticsView() {
   const previousConversion = previous.views ? (previous.orders / previous.views) * 100 : 0;
   const earnings = chartBuckets(range, "earnings");
   const views = chartBuckets(range, "views");
-  const saves = Math.round(current.views * 0.11);
-  const messages = Math.round(current.views * 0.045);
   const funnel = [
     { label: "Listing views", value: current.views },
-    { label: "Saves", value: saves },
-    { label: "Messages", value: messages },
     { label: "Orders", value: current.orders }
   ];
   const listings = myListings().sort((a, b) => statsFor(b.id).orders - statsFor(a.id).orders).slice(0, 6);
   const rangeToggle = `<div class="segmented">${[7, 30, 90].map((days) => `<button class="segment ${range === days ? "active" : ""}" data-action="seller-set-range" data-range="${days}">${days} days</button>`).join("")}</div>`;
   const ratingTotal = Object.values(data.analytics.ratings).reduce((sum, count) => sum + count, 0);
   const store = myStore();
-  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Analytics", sub: `How buyers find and buy from ${escapeHtml(store?.name || "your store")} over the last ${range} days. Demo data.`, actions: rangeToggle })}
+  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Analytics", sub: `How buyers find and buy from ${escapeHtml(store?.name || "your store")} over the last ${range} days.`, actions: rangeToggle })}
     <div class="kpi-grid">
       ${kpiCard({ label: "Earnings", value: `$${formatNumber(current.earnings)}`, delta: pctChange(current.earnings, previous.earnings), iconName: "wallet" })}
       ${kpiCard({ label: "Orders", value: formatNumber(current.orders), delta: pctChange(current.orders, previous.orders), iconName: "package" })}
@@ -585,7 +637,7 @@ function sellerAnalyticsView() {
       <section class="seller-card"><div class="seller-card-header"><div><h2>From view to order</h2><p class="muted small">Where buyers drop off</p></div></div><div class="funnel">${funnel.map((step, index) => `<div class="funnel-row"><div class="funnel-copy"><strong>${step.label}</strong><span class="muted small">${formatNumber(step.value)}${index ? ` · ${((step.value / Math.max(funnel[0].value, 1)) * 100).toFixed(1)}%` : ""}</span></div><div class="funnel-track"><span class="funnel-bar" style="width:${Math.max(3, (step.value / Math.max(funnel[0].value, 1)) * 100)}%"></span></div></div>`).join("")}</div></section>
       <section class="seller-card"><div class="seller-card-header"><div><h2>Where buyers come from</h2><p class="muted small">Share of listing views</p></div></div><div class="source-list">${data.analytics.sources.map((source, index) => `<div class="source-row"><span class="source-label"><span class="source-dot" style="background:${SOURCE_COLORS[index % SOURCE_COLORS.length]}"></span>${escapeHtml(source.label)}</span><span class="source-track"><span style="width:${source.share}%;background:${SOURCE_COLORS[index % SOURCE_COLORS.length]}"></span></span><strong>${source.share}%</strong></div>`).join("")}</div></section>
     </div>
-    ${premiumBanner("Turn a good profile into a full storefront.", "Premium adds featured placement, extra profile sections and a clearer view of who is looking at your listings.", "See what Premium includes")}
+    ${premiumBanner()}
     <section class="seller-card analytics-wide"><div class="seller-card-header"><div><h2>Top listings</h2><p class="muted small">All-time performance</p><button class="text-button" data-view="seller-listings">Manage listings ${icon("arrow")}</button></div></div>
       <div class="seller-table top-table"><div class="seller-table-head"><span>Listing</span><span>Views</span><span>Saves</span><span>Orders</span><span>Conversion</span></div>${listings.map((listing) => { const stats = statsFor(listing.id); return `<div class="seller-row"><div class="cell cell-main"><button type="button" class="row-title" data-action="seller-edit-listing" data-id="${listing.id}">${listingThumb(listing)}<span><span class="activity-title">${escapeHtml(listing.title)}</span><span class="activity-sub">${money(listing.price)} · ${LISTING_STATUS_LABELS[listingStatus(listing)]}</span></span></button></div><div class="cell" data-label="Views"><strong>${formatNumber(stats.views)}</strong></div><div class="cell" data-label="Saves"><strong>${formatNumber(stats.saves)}</strong></div><div class="cell" data-label="Orders"><strong>${formatNumber(stats.orders)}</strong></div><div class="cell" data-label="Conversion"><strong>${stats.views ? ((stats.orders / stats.views) * 100).toFixed(1) : "0.0"}%</strong></div></div>`; }).join("")}</div>
     </section>
@@ -596,10 +648,9 @@ function sellerAnalyticsView() {
 
 const SELLER_QUICK_REPLIES = [
   "Thanks! I'll confirm in just a bit.",
-  "Meet me at the Love Library steps.",
   "Your order is ready for pickup.",
   "Running five minutes late, see you soon!",
-  "Bring two outfits if you want variety."
+  "Let me know if you have any questions."
 ];
 
 function sellerInboxView() {
@@ -620,7 +671,7 @@ function sellerInboxView() {
           <div class="button-row"><button class="ghost-button compact ${active.done ? "is-done" : ""}" data-action="seller-toggle-done" data-id="${active.id}">${icon("check")} ${active.done ? "Done" : "Mark as done"}</button><button class="icon-button" data-action="open-report" aria-label="Report conversation">${icon("shield")}</button></div></div>
         <div class="chat-messages">${messageBubbles(active.messages, `This is the start of your conversation with ${active.name}.`)}</div>
         <div class="quick-reply-chips" aria-label="Saved replies">${SELLER_QUICK_REPLIES.map((reply) => `<button type="button" class="quick-reply" data-action="seller-quick-reply" data-text="${escapeHtml(reply)}">${escapeHtml(reply)}</button>`).join("")}</div>
-        <form class="chat-composer" data-form="send-message"><textarea name="message" placeholder="Reply to ${escapeHtml(firstName(active.name))}…" aria-label="Write a reply" rows="1"></textarea><button class="primary-button" type="submit" aria-label="Send message">${icon("arrow")}</button></form>
+        <form class="chat-composer" data-form="send-message" data-id="${active.id}"><textarea name="message" placeholder="Reply to ${escapeHtml(firstName(active.name))}…" aria-label="Write a reply" rows="1" maxlength="2000" required></textarea><button class="primary-button" type="submit" aria-label="Send message">${icon("arrow")}</button></form>
       </section>
     </div>`;
 }
@@ -631,9 +682,7 @@ const NOTIFICATION_FILTERS = [
   { id: "all", label: "All" },
   { id: "orders", label: "Orders" },
   { id: "messages", label: "Messages" },
-  { id: "reviews", label: "Reviews" },
-  { id: "store", label: "Store" },
-  { id: "payouts", label: "Payouts" }
+  { id: "reviews", label: "Reviews" }
 ];
 
 function sellerNotificationsView() {
@@ -643,7 +692,7 @@ function sellerNotificationsView() {
   const unread = data.notifications.filter((notification) => notification.unread).length;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Notifications", sub: unread ? `${unread} unread. Tap one to jump straight to it.` : "You're all caught up.", actions: `<button class="ghost-button" data-action="seller-open-notification-settings">${icon("settings")} Settings</button><button class="primary-button" data-action="mark-all-notifications-read">${icon("check")} Mark all read</button>` })}
     <div class="seller-chip-row" style="margin-bottom:16px">${chips}</div>
-    ${list.length ? `<div class="seller-notification-list">${list.map((notification) => `<button type="button" class="seller-notification ${notification.unread ? "unread" : ""}" data-action="open-notification" data-id="${notification.id}"><span class="activity-thumb ${notification.accent}">${notification.emoji}</span><span class="seller-notification-copy"><span class="notification-popover-top"><strong>${escapeHtml(notification.title)}</strong><span class="muted small">${escapeHtml(timeAgo(notification.at))}</span></span><span class="muted small">${escapeHtml(notification.body)}</span></span>${notification.unread ? `<span class="unread-dot" aria-label="Unread"></span>` : ""}${icon("chevron-right")}</button>`).join("")}</div>`
+    ${list.length ? `<div class="seller-notification-list">${list.map((notification) => `<button type="button" class="seller-notification ${notification.unread ? "unread" : ""}" data-action="open-notification" data-id="${notification.id}"><span class="activity-thumb ${accentClass(notification.accent)}">${emojiHtml(notification.emoji)}</span><span class="seller-notification-copy"><span class="notification-popover-top"><strong>${escapeHtml(notification.title)}</strong><span class="muted small">${escapeHtml(timeAgo(notification.at))}</span></span><span class="muted small">${escapeHtml(notification.body)}</span></span>${notification.unread ? `<span class="unread-dot" aria-label="Unread"></span>` : ""}${icon("chevron-right")}</button>`).join("")}</div>`
       : `<div class="empty-state"><div class="empty-shape">🔔</div><h3>Nothing here yet.</h3><p class="muted">Try another filter.</p></div>`}`;
 }
 
@@ -654,7 +703,7 @@ function sellerProfileSections() {
   return [
     { id: "public", label: "Public profile", hint: "What buyers see", icon: "user" },
     { id: "verification", label: "Verification", hint: "Badges and trust", icon: "shield" },
-    { id: "availability", label: "Availability", hint: data.sellerSettings.awayMode ? "Away mode is on" : data.calendar.connected ? "Calendar synced" : "Away mode and booking", icon: "calendar" },
+    { id: "availability", label: "Availability", hint: data.sellerSettings.awayMode ? "Away mode is on" : "Pause your listings", icon: "calendar" },
     { id: "notifications", label: "Notifications", hint: "Orders, messages, reviews", icon: "bell" },
     { id: "reviews", label: "Reviews", hint: unreplied ? `${unreplied} need a reply` : "All replied", icon: "star", view: "seller-reviews" },
     { id: "payouts", label: "Payouts", hint: `${dollars(data.payouts.available)} available`, icon: "wallet", view: "seller-payouts" },
@@ -664,47 +713,33 @@ function sellerProfileSections() {
 
 function sellerProfilePublic(seller) {
   return `<form class="settings-form" data-form="seller-save-profile">
-    <div class="seller-hero seller-hero-preview"><div class="seller-hero-main">${personMark("div", "seller-avatar", seller.initials, seller.id)}<div>${studentVerifiedPill()}<h2>${escapeHtml(seller.name)}</h2><p class="muted" style="margin:0">${escapeHtml(seller.campus)} · ${escapeHtml(seller.handle)}</p><div class="seller-stats"><span><strong>${seller.rating}</strong> ★</span><span><strong>${seller.reviews}</strong> reviews</span><span><strong>${seller.completed}</strong> completed</span><span>Replies in <strong>${escapeHtml(seller.response)}</strong></span></div></div></div></div>
+    <div class="seller-hero seller-hero-preview"><div class="seller-hero-main">${personMark("div", "seller-avatar", seller.initials, seller.id)}<div>${studentVerifiedPill()}<h2>${escapeHtml(seller.name)}</h2><p class="muted" style="margin:0">${escapeHtml(seller.campus)} · ${escapeHtml(seller.handle)}</p>${seller.response ? `<div class="seller-stats"><span>Replies in <strong>${escapeHtml(seller.response)}</strong></span></div>` : ""}</div></div></div>
     <div class="form-grid">
       <div class="field"><label for="profile-name">Display name</label><input id="profile-name" name="name" required maxlength="48" value="${escapeHtml(seller.name)}" /></div>
       <div class="field"><label for="profile-handle">Handle</label><input id="profile-handle" name="handle" required maxlength="24" value="${escapeHtml(seller.handle)}" /></div>
       <div class="field full"><label for="profile-campus">Campus line</label><input id="profile-campus" name="campus" maxlength="60" value="${escapeHtml(seller.campus)}" /><span class="field-note">Year and major help buyers feel like they know you.</span></div>
       <div class="field full"><label for="profile-bio">Bio</label><textarea id="profile-bio" name="bio" maxlength="240">${escapeHtml(seller.bio)}</textarea></div>
-      <div class="field"><label for="profile-response">Response-time goal</label><select id="profile-response" name="response">${Object.keys(RESPONSE_GOALS).map((option) => `<option ${option === seller.response ? "selected" : ""}>${option}</option>`).join("")}</select></div>
+      <div class="field"><label for="profile-response">Response-time goal</label><select id="profile-response" name="response"><option value="" ${seller.response ? "" : "selected"}>Not set</option>${Object.keys(RESPONSE_GOALS).map((option) => `<option ${option === seller.response ? "selected" : ""}>${option}</option>`).join("")}</select></div>
     </div>
     <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">Save profile ${icon("check")}</button><button class="ghost-button" type="button" data-action="seller-preview-profile">${icon("eye")} View public profile</button></div>
   </form>`;
 }
 
 function sellerProfileVerification() {
-  const phone = data.sellerSettings.backupPhone;
+  const certification = mySeller()?.certification;
+  const payoutsReady = Boolean(data.payouts.onboardingComplete);
   const rows = [
     { done: true, title: "Student verified", body: "Confirmed with an @sdsu.edu email. Shown on every listing." },
-    { done: true, title: "Certified photographer", body: "Shown as a caption on your photography services." },
-    { done: true, title: "Payout account", body: `${escapeHtml(data.payouts.method)} confirmed for payouts.` },
-    { done: Boolean(phone), title: "Backup phone number", body: phone ? `${escapeHtml(phone)} is on file as a recovery option.` : "Adds a recovery option and faster support." }
+    ...(certification ? [{ done: true, title: `Certified ${certification}`, body: "Shown as a caption on your services." }] : []),
+    { done: payoutsReady, setupOnly: true, title: "Payout account", body: payoutsReady ? `${escapeHtml(data.payouts.method)} confirmed for payouts.` : "Connect Stripe to receive payouts from completed orders." }
   ];
   return `<div class="settings-group"><h2>Verification</h2><p class="muted small">Badges show what was checked. They don't guarantee quality or university endorsement.</p>
-    <div class="verify-list">${rows.map((row) => `<div class="settings-row"><div class="verify-row"><span class="trust-icon ${row.done ? "" : "pending"}">${icon(row.done ? "verified" : "clock")}</span><div class="settings-row-copy"><strong>${row.title}</strong><p class="muted small">${row.body}</p></div></div>${row.done ? statusPill("active", "Verified") : `<button class="ghost-button compact" data-action="seller-add-phone">Add</button>`}</div>`).join("")}</div>
-    <div class="trust-note" style="margin-top:16px">In the real app, the verification method and support path would be explained in plain language.</div></div>`;
+    <div class="verify-list">${rows.map((row) => `<div class="settings-row"><div class="verify-row"><span class="trust-icon ${row.done ? "" : "pending"}">${icon(row.done ? "verified" : "clock")}</span><div class="settings-row-copy"><strong>${row.title}</strong><p class="muted small">${row.body}</p></div></div>${row.done ? statusPill("active", "Verified") : `<button type="button" class="ghost-button" data-action="seller-connect-payouts">${data.payouts.stripeConnected ? "Finish setup" : "Connect Stripe"}</button>`}</div>`).join("")}</div></div>`;
 }
 
 function sellerAvailabilitySettings() {
-  const openDays = WEEK_DAYS.filter((day) => data.schedule.days[day.id].length);
-  const slotDetail = openDays.length
-    ? `Weekly hours on ${openDays.map((day) => day.short).join(", ")}. Buyers pick a day, then a time.`
-    : "Add weekly hours so buyers have times to book.";
-  const calendarCopy = data.calendar.connected
-    ? `Synced with ${escapeHtml(data.calendar.email)}. Busy times stay closed, and accepted bookings are added.`
-    : "Block times you're already busy, and add accepted bookings to your calendar.";
-  const calendarAction = data.calendar.connected
-    ? `<button class="ghost-button compact" data-view="seller-availability">${icon("calendar")} Manage</button>`
-    : `<button class="ghost-button compact" data-action="seller-connect-google">${icon("calendar")} Connect</button>`;
   return `<div class="settings-group"><h2>Availability</h2><p class="muted small">Control when buyers can book and buy.</p>
-    ${sellerSettingsRow("awayMode", "Away mode", "Pause every active listing at once, for finals or a trip. Turning it off restores them.")}
-    ${sellerSettingsRow("instantBook", "Instant booking", "Let buyers book open slots without waiting for you to accept.")}
-    <div class="settings-row"><div class="settings-row-copy"><strong>Google Calendar</strong><p class="muted small">${calendarCopy}</p></div>${calendarAction}</div>
-    <div class="settings-row"><div class="settings-row-copy"><strong>Weekly hours</strong><p class="muted small">${slotDetail}</p></div><button class="ghost-button compact" data-view="seller-availability">${icon("calendar")} Manage</button></div></div>`;
+    ${sellerSettingsRow("awayMode", "Away mode", "Pause every active listing at once, for finals or a trip. Turning it off restores them.")}</div>`;
 }
 
 function sellerProfileSection() {
@@ -712,16 +747,14 @@ function sellerProfileSection() {
   const section = state.seller.profileSection;
   if (section === "verification") return sellerProfileVerification();
   if (section === "availability") return sellerAvailabilitySettings();
-  if (section === "notifications") return `<div class="settings-group"><h2>What should reach you</h2><p class="muted small">These stay in the app for this prototype. Nothing is emailed.</p>
-    ${sellerSettingsRow("notifyRequests", "New orders and requests", "Bookings, purchases and cancellations.")}
-    ${sellerSettingsRow("notifyMessages", "Buyer messages", "When a buyer asks a question or replies.")}
-    ${sellerSettingsRow("notifyReviews", "Reviews", "When a buyer leaves a review you can reply to.")}
-    ${sellerSettingsRow("notifyPayouts", "Payouts", "When money is sent to your account.")}
-    ${sellerSettingsRow("notifyDigest", "Weekly summary", "A Monday recap of views, orders and earnings.")}</div>`;
-  if (section === "account") return `<div class="settings-group"><h2>Account</h2><p class="muted small">You're signed in to the Seller Hub demo as ${escapeHtml(seller.name)}.</p>
-    <div class="settings-row"><div class="settings-row-copy"><strong>Switch to buying</strong><p class="muted small">Browse Campus Connect as Katarina, the buyer demo account.</p></div><button class="ghost-button" data-action="switch-mode">${icon("repeat")} Switch</button></div>
+  if (section === "notifications") return `<div class="settings-group"><h2>What should reach you</h2><p class="muted small">These switches are for the bell at the top of the page. Campus Connect always emails you about your orders, and about messages on a listing or an order, so you never miss a buyer.</p>
+    ${sellerSettingsRow("notifyRequests", "New orders and requests", "Bookings, purchases, pickups and cancellations.")}
+    ${sellerSettingsRow("notifyMessages", "Messages", "When a buyer asks a question or replies.")}
+    ${sellerSettingsRow("notifyReviews", "Reviews", "When a buyer leaves a review.")}</div>`;
+  if (section === "account") return `<div class="settings-group"><h2>Account</h2><p class="muted small">You're signed in to the Seller Hub as ${escapeHtml(seller.name)}.</p>
+    <div class="settings-row"><div class="settings-row-copy"><strong>Switch to buying</strong><p class="muted small">Browse Campus Connect as a buyer.</p></div><button class="ghost-button" data-action="switch-mode">${icon("repeat")} Switch</button></div>
     <div class="settings-safety"><h3>Support and safety</h3><div class="button-row"><button type="button" class="ghost-button" data-action="open-help">${icon("help")} Get help</button><button type="button" class="ghost-button" data-action="open-report">${icon("shield")} Report a buyer</button></div></div>
-    <div class="settings-signout"><div><strong>Sign out</strong><p class="muted small">Signing out starts the demo over.</p></div><button type="button" class="danger-button" data-action="sign-out">${icon("logout")} Sign out</button></div></div>`;
+    <div class="settings-signout"><div><strong>Sign out</strong><p class="muted small">You will go back to the sign-in screen.</p></div><button type="button" class="danger-button" data-action="sign-out">${icon("logout")} Sign out</button></div></div>`;
   return sellerProfilePublic(seller);
 }
 
@@ -731,78 +764,19 @@ function sellerProfileView() {
     <div class="settings-layout"><aside class="settings-nav" aria-label="Profile sections">${nav}</aside><section class="settings-panel">${sellerProfileSection()}</section></div></div>`;
 }
 
-function openPhoneModal() {
-  renderModal(`<div class="eyebrow">Verification</div><h2>Add a backup phone number.</h2><p class="muted">Adds a recovery option and faster support. Demo only, so no text is sent.</p><form data-form="seller-save-phone"><div class="field"><label for="backup-phone">Phone number</label><input id="backup-phone" name="backupPhone" type="tel" required autocomplete="tel" pattern="[0-9()+. \\-]{7,20}" placeholder="(619) 555-0142" /></div><div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button><button class="primary-button" type="submit">Save number ${icon("check")}</button></div></form>`);
-}
-
-/* ---------- Weekly hours ---------- */
-
-const WEEK_DAYS = [
-  { id: "sun", name: "Sunday", short: "Sun" },
-  { id: "mon", name: "Monday", short: "Mon" },
-  { id: "tue", name: "Tuesday", short: "Tue" },
-  { id: "wed", name: "Wednesday", short: "Wed" },
-  { id: "thu", name: "Thursday", short: "Thu" },
-  { id: "fri", name: "Friday", short: "Fri" },
-  { id: "sat", name: "Saturday", short: "Sat" }
-];
-
-/** Weekly hours run from 7:00 AM to 9:00 PM in quarter hours. Times are minutes after midnight. */
-const DAY_START = 7 * 60;
-const DAY_END = 21 * 60;
-const SCHEDULE_TIMES = Array.from({ length: (DAY_END - DAY_START) / 15 + 1 }, (_, index) => DAY_START + index * 15);
-
-function timeOptions(selected) {
-  const times = SCHEDULE_TIMES.includes(selected) ? SCHEDULE_TIMES : [selected, ...SCHEDULE_TIMES];
-  return times.map((minutes) => `<option value="${minutes}" ${minutes === selected ? "selected" : ""}>${clockLabel(minutes)}</option>`).join("");
-}
-
-function hoursRangeEditor(day, ranges) {
-  if (!ranges.length) return `<span class="hours-unavailable muted">Unavailable</span>`;
-  return ranges.map((range, index) => `<div class="hours-range"><select aria-label="${day.name} start" data-schedule-day="${day.id}" data-schedule-index="${index}" data-schedule-field="start">${timeOptions(range.start)}</select><span aria-hidden="true">–</span><select aria-label="${day.name} end" data-schedule-day="${day.id}" data-schedule-index="${index}" data-schedule-field="end">${timeOptions(range.end)}</select>${ranges.length > 1 ? `<button type="button" class="icon-button" data-action="seller-schedule-remove" data-day="${day.id}" data-index="${index}" aria-label="Remove ${day.name} hours">${icon("close")}</button>` : ""}</div>`).join("");
-}
-
-/** `state.seller.hoursPreview` is a booking (see loadBooking in ui.js) for the service picked under "What buyers see". */
-function sellerAvailabilityView() {
-  const ui = state.seller;
-  const services = myListings().filter((listing) => listing.kind === "service");
-  const hours = WEEK_DAYS.map((day) => {
-    const ranges = data.schedule.days[day.id];
-    const on = ranges.length > 0;
-    const copy = ui.scheduleCopy?.from === day.id
-      ? `<div class="hours-copy"><strong>Copy ${day.name}'s hours to</strong><div class="copy-days">${WEEK_DAYS.filter((other) => other.id !== day.id).map((other) => `<button type="button" class="copy-day ${ui.scheduleCopy.targets.includes(other.id) ? "on" : ""}" data-action="seller-schedule-copy-toggle" data-day="${other.id}" aria-pressed="${ui.scheduleCopy.targets.includes(other.id)}">${other.short}</button>`).join("")}</div><button type="button" class="primary-button compact" data-action="seller-schedule-copy-apply">Apply</button></div>`
-      : "";
-    return `<div class="hours-row ${on ? "" : "is-off"}"><button type="button" class="settings-switch ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${day.name} availability" data-action="seller-schedule-toggle" data-day="${day.id}"><span class="settings-switch-knob"></span></button><div class="hours-main"><div class="hours-line"><span class="hours-name">${day.name}</span><div class="hours-ranges">${hoursRangeEditor(day, ranges)}</div>${on ? `<div class="hours-tools"><button type="button" class="icon-button" data-action="seller-schedule-add" data-day="${day.id}" aria-label="Add hours on ${day.name}">${icon("plus")}</button><button type="button" class="icon-button" data-action="seller-schedule-copy" data-day="${day.id}" aria-label="Copy ${day.name}'s hours">${icon("copy")}</button></div>` : ""}</div>${copy}</div></div>`;
-  }).join("");
-  const calendar = data.calendar.connected
-    ? `<div class="calendar-account"><span class="trust-icon">${icon("calendar")}</span><div><strong>${escapeHtml(data.calendar.email)}</strong><span class="muted small">Busy times stay closed. Accepted bookings are added here.</span></div>${statusPill("active", "Synced")}</div><ul class="busy-list">${data.calendar.events.map((event) => `<li><strong>${escapeHtml(slotLabel(event))}</strong><span>${escapeHtml(event.title)}</span></li>`).join("")}</ul><button type="button" class="ghost-button" data-action="seller-disconnect-google">Disconnect</button>`
-    : `<p class="muted small">Buyers won't be offered a time that overlaps an event. Accepted bookings get added to the same calendar. This demo stays in the browser.</p><button type="button" class="primary-button" data-action="seller-connect-google">${icon("calendar")} Connect Google Calendar</button>`;
-  const preview = ui.hoursPreview
-    ? `<div class="preview-body"><label class="preview-service"><span class="small muted">Service</span><select data-preview-listing aria-label="Service to preview">${services.map((item) => `<option value="${item.id}" ${item.id === ui.hoursPreview.listingId ? "selected" : ""}>${escapeHtml(item.title)} · ${durationMinutes(item)} min</option>`).join("")}</select></label>${bookingCalendar(ui.hoursPreview, { dateAction: "seller-preview-date", monthAction: "seller-preview-month", slotAction: "seller-preview-slot" })}<p class="field-note">Booked sessions${data.calendar.connected ? " and Google Calendar events" : ""} are already left out.</p></div>`
-    : `<p class="muted">Add a service to preview what buyers can book.</p>`;
-  const away = data.sellerSettings.awayMode ? `<p class="field-note">Away mode is on, so these hours are hidden until you turn it off.</p>` : "";
-  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Weekly hours", sub: "Buyers only see times inside these hours. Each service uses its own length.", back: { action: "seller-back-availability", label: "Back to availability" } })}
-    ${away}
-    <div class="availability-layout">
-      <section class="seller-card hours-card"><div class="seller-card-header"><div><h2>Weekly hours</h2><p class="muted small">${escapeHtml(data.schedule.timezone)} · San Diego</p></div></div><div class="hours-list">${hours}</div></section>
-      <section class="seller-card calendar-card"><div class="seller-card-header"><div><h2>Google Calendar</h2></div></div>${calendar}</section>
-      <section class="seller-card availability-preview"><div class="seller-card-header"><div><h2>What buyers see</h2><p class="muted small">A day, then a time. Same as the booking page.</p></div></div>${preview}</section>
-    </div>`;
-}
-
 /* ---------- Store ---------- */
 
 function storeManageCard(store) {
-  const listings = everyListing().filter((listing) => listing.storeId === store.id);
+  const listings = everyListing().filter((listing) => listingOnStore(listing, store));
   const active = listings.filter((listing) => listingStatus(listing) === "active").length;
   return `<article class="store-manage-card">
-    <div class="${storeBannerClass(store)}">${storeBannerContents(store, `<span class="store-card-previews" aria-hidden="true">${listings.slice(0, 3).map((listing) => `<span>${listing.emoji}</span>`).join("")}</span>`)}</div>
+    <div class="${storeBannerClass(store)}">${storeBannerContents(store, `<span class="store-card-previews" aria-hidden="true">${listings.slice(0, 3).map((listing) => `<span>${emojiHtml(listing.emoji)}</span>`).join("")}</span>`)}</div>
     ${personMark("span", "store-card-logo", getSeller(store.sellerId).initials, store.sellerId, `aria-hidden="true"`)}
     <div class="store-card-body">
       <span class="store-card-name">${escapeHtml(store.name)}</span>
       <span class="store-card-owner">${escapeHtml(store.handle)}</span>
       <span class="store-card-tagline">${escapeHtml(store.tagline)}</span>
-      <div class="store-manage-stats"><span><strong>${store.sales}</strong> sales</span><span><strong>${store.rating}</strong> ★</span><span><strong>${active}/${listings.length}</strong> live</span></div>
+      <div class="store-manage-stats"><span><strong>${active}/${listings.length}</strong> live</span></div>
       ${store.announcement ? `<div class="store-announcement compact"><span class="trust-icon">${icon("megaphone")}</span><span>${escapeHtml(store.announcement)}</span></div>` : ""}
       <div class="button-row"><button class="primary-button" data-action="seller-edit-store" data-id="${store.id}">${icon("edit")} Edit store</button><button class="ghost-button" data-action="seller-preview-store" data-id="${store.id}">${icon("eye")} Preview</button><button class="ghost-button" data-action="seller-post-announcement">${icon("megaphone")} Announcement</button><button class="icon-button" data-action="share" data-path="store/${store.id}" aria-label="Share ${escapeHtml(store.name)}">${icon("share")}</button></div>
     </div>
@@ -811,7 +785,7 @@ function storeManageCard(store) {
 
 function sellerStoresView() {
   const store = myStore();
-  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">⌁</div><h3>No store on this profile.</h3><p class="muted">Listings, collections and policies all belong to that one store.</p></div>`;
+  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No store on this profile.</h3><p class="muted">Stores are set up after a seller application is approved.</p>${sellerApplyLink("Apply to sell", "primary-button")}</div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store, and every listing lives here." })}
     <div class="store-manage-grid store-manage-single">${storeManageCard(store)}</div>`;
 }
@@ -827,9 +801,9 @@ function sellerStoreEditView() {
   const store = getStore(state.seller.editStoreId);
   const draft = state.seller.draft;
   if (!store || !draft) return sellerStoresView();
-  const storeItems = everyListing().filter((listing) => listing.storeId === store.id);
+  const storeItems = everyListing().filter((listing) => listingOnStore(listing, store));
   const swatches = ACCENTS.map((accent) => `<button type="button" class="swatch ${accent} ${draft.accent === accent ? "active" : ""}" data-action="seller-set-draft-accent" data-accent="${accent}" aria-label="${accent} theme"></button>`).join("");
-  const collections = draft.collections.map((collection, index) => `<div class="collection-block"><div class="collection-head"><input aria-label="Collection name" data-collection-name="${index}" value="${escapeHtml(collection.name)}" /><button type="button" class="icon-button danger" data-action="seller-remove-collection" data-index="${index}" aria-label="Remove ${escapeHtml(collection.name)}">${icon("trash")}</button></div><div class="collection-items">${storeItems.map((listing) => `<label class="collection-item"><input type="checkbox" data-collection-index="${index}" value="${listing.id}" ${collection.listingIds.includes(listing.id) ? "checked" : ""} /> <span>${listing.emoji} ${escapeHtml(listing.title)}</span></label>`).join("") || `<span class="muted small">Add listings to this store first.</span>`}</div></div>`).join("");
+  const collections = draft.collections.map((collection, index) => `<div class="collection-block"><div class="collection-head"><input aria-label="Collection name" maxlength="40" data-collection-name="${index}" value="${escapeHtml(collection.name)}" /><button type="button" class="icon-button danger" data-action="seller-remove-collection" data-index="${index}" aria-label="Remove ${escapeHtml(collection.name)}">${icon("trash")}</button></div><div class="collection-items">${storeItems.map((listing) => `<label class="collection-item"><input type="checkbox" data-collection-index="${index}" value="${listing.id}" ${collection.listingIds.includes(listing.id) ? "checked" : ""} /> <span>${emojiHtml(listing.emoji)} ${escapeHtml(listing.title)}</span></label>`).join("") || `<span class="muted small">Add listings to this store first.</span>`}</div></div>`).join("");
   return `${sellerHeader({ eyebrow: "Edit store", title: escapeHtml(store.name), sub: plural(storeItems.length, "listing"), back: { view: "seller-stores", label: "Back to your store" }, actions: `<button class="ghost-button" data-action="seller-preview-store" data-id="${store.id}">${icon("eye")} Preview store</button>` })}
     <div class="editor-layout">
       <form class="form-card editor-form" data-form="seller-save-store">
@@ -841,13 +815,13 @@ function sellerStoreEditView() {
           <div class="field"><label for="store-emoji">Logo emoji</label><input id="store-emoji" maxlength="4" data-draft="emoji" value="${escapeHtml(draft.emoji)}" /></div>
           <div class="field"><label>Theme color</label><div class="swatch-row">${swatches}</div></div>
           <div class="field full"><label for="store-announcement">Announcement</label><input id="store-announcement" maxlength="100" data-draft="announcement" value="${escapeHtml(draft.announcement)}" placeholder="e.g. New drop every Sunday" /><span class="field-note">Shows at the top of your store page. Leave empty to hide it.</span></div>
-          <div class="field full"><label for="store-about">About</label><textarea id="store-about" data-draft="about">${escapeHtml(draft.about)}</textarea></div>
+          <div class="field full"><label for="store-about">About</label><textarea id="store-about" maxlength="1000" data-draft="about">${escapeHtml(draft.about)}</textarea></div>
         </div>
         <h3 class="editor-section-title">Policies</h3>
         <div class="form-grid">
-          <div class="field full"><label for="store-cancel">Cancellations & returns</label><input id="store-cancel" data-draft="cancellation" value="${escapeHtml(draft.cancellation)}" /></div>
-          <div class="field full"><label for="store-pickup">Pickup & delivery</label><input id="store-pickup" data-draft="pickup" value="${escapeHtml(draft.pickup)}" /></div>
-          <div class="field full"><label for="store-hours">Hours</label><input id="store-hours" data-draft="hours" value="${escapeHtml(draft.hours)}" /></div>
+          <div class="field full"><label for="store-cancel">Cancellations & returns</label><input id="store-cancel" maxlength="200" data-draft="cancellation" value="${escapeHtml(draft.cancellation)}" /></div>
+          <div class="field full"><label for="store-pickup">Pickup & delivery</label><input id="store-pickup" maxlength="200" data-draft="pickup" value="${escapeHtml(draft.pickup)}" /></div>
+          <div class="field full"><label for="store-hours">Hours</label><input id="store-hours" maxlength="200" data-draft="hours" value="${escapeHtml(draft.hours)}" /></div>
         </div>
         <h3 class="editor-section-title">Collections</h3>
         <p class="muted small">Collections are the chips buyers use to browse your store.</p>
@@ -874,7 +848,7 @@ function sellerReviewsView() {
     .map((chip) => `<button type="button" class="filter-button ${filter === chip.id ? "active" : ""}" data-action="seller-set-reviews-filter" data-filter="${chip.id}">${chip.label}</button>`).join("");
   const rows = list.map((review) => {
     const listing = getListing(review.listingId);
-    return `<article class="store-review"><div class="store-review-top"><div><strong>${escapeHtml(review.author)}</strong> <span class="muted small">· ${escapeHtml(timeAgo(review.at))}</span></div><span class="store-review-stars" aria-label="${review.rating} out of 5 stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<span class="store-review-listing">${listing.emoji} ${escapeHtml(listing.title)}</span>` : ""}
+    return `<article class="store-review"><div class="store-review-top"><div><strong>${escapeHtml(review.author)}</strong> <span class="muted small">· ${escapeHtml(timeAgo(review.at))}</span></div><span class="store-review-stars" aria-label="${review.rating} out of 5 stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<span class="store-review-listing">${emojiHtml(listing.emoji)} ${escapeHtml(listing.title)}</span>` : ""}
       ${review.reply ? `<div class="review-reply"><span class="small"><strong>Your reply</strong></span><p>${escapeHtml(review.reply)}</p></div>` : `<form class="review-reply-form" data-form="seller-review-reply" data-id="${review.id}"><textarea name="reply" rows="2" required placeholder="Thank ${escapeHtml(firstName(review.author))} or add context…" aria-label="Reply to ${escapeHtml(review.author)}"></textarea><button class="primary-button" type="submit">Reply</button></form>`}</article>`;
   }).join("");
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Reviews", sub: "Every review comes from a completed booking or pickup. Replies are public.", back: { view: "seller-profile", label: "Back to profile" } })}
@@ -885,33 +859,33 @@ function sellerReviewsView() {
 /* ---------- Payouts ---------- */
 
 function sellerPayoutsView() {
-  const thisMonth = data.payouts.history.filter((payout) => payout.at.slice(0, 7) === new Date().toISOString().slice(0, 7));
+  const payouts = data.payouts || {};
+  const history = payouts.history || [];
+  const thisMonth = history.filter((payout) => payout.at.slice(0, 7) === new Date().toISOString().slice(0, 7));
   const paidThisMonth = thisMonth.filter((payout) => payout.status === "Paid").reduce((sum, payout) => sum + payout.amount, 0);
-  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Payouts", sub: "Money from completed orders lands in your balance. Campus Connect charges no seller fees in this demo.", back: { view: "seller-profile", label: "Back to profile" }, actions: `<button class="primary-button" data-action="seller-withdraw" ${data.payouts.available > 0 ? "" : "disabled"}>${icon("wallet")} Withdraw</button>` })}
+  const statusHint = payouts.onboardingComplete
+    ? "Stripe Connect is ready"
+    : payouts.stripeConnected
+      ? "Finish Stripe Connect setup to receive payouts"
+      : "Connect Stripe to receive payouts";
+  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Payouts", sub: `Completed orders pay out to your Stripe account on a schedule. ${platformFeePhrase() ? `Campus Connect takes ${platformFeePhrase()} from each payout.` : "Campus Connect takes its platform fee from each payout."}`, back: { view: "seller-profile", label: "Back to profile" } })}
     <div class="kpi-grid">
-      ${kpiCard({ label: "Available now", value: dollars(data.payouts.available), hint: "Ready to withdraw", iconName: "wallet" })}
-      ${kpiCard({ label: "Pending", value: dollars(data.payouts.pending), hint: "From accepted, not yet completed orders", iconName: "clock" })}
+      ${kpiCard({ label: "Pending on Campus Connect", value: dollars(payouts.pending || 0), hint: "From open orders not yet completed", iconName: "clock" })}
       ${kpiCard({ label: `Paid out in ${new Date().toLocaleDateString("en-US", { month: "long" })}`, value: dollars(paidThisMonth), hint: plural(thisMonth.length, "payout"), iconName: "check" })}
-      ${kpiCard({ label: "Next automatic payout", value: "Mon", hint: data.payouts.schedule, iconName: "calendar" })}
+      ${kpiCard({ label: "Payout schedule", value: "Auto", hint: payouts.schedule || "After pickup, session, or event", iconName: "calendar" })}
+      ${kpiCard({ label: "Stripe status", value: payouts.onboardingComplete ? "Ready" : payouts.stripeConnected ? "Setup" : "Off", hint: statusHint, iconName: "wallet" })}
     </div>
     <div class="analytics-grid">
-      <section class="seller-card"><div class="seller-card-header"><div><h2>History</h2></div></div><div class="seller-table payouts-table"><div class="seller-table-head"><span>Date</span><span>Destination</span><span>Amount</span><span>Status</span></div>${data.payouts.history.map((payout) => `<div class="seller-row"><div class="cell" data-label="Date"><strong>${escapeHtml(longDate(payout.at))}</strong></div><div class="cell" data-label="To"><span class="muted small">${escapeHtml(data.payouts.method)}</span></div><div class="cell" data-label="Amount"><strong>${dollars(payout.amount)}</strong></div><div class="cell" data-label="Status">${statusPill(payout.status === "Paid" ? "completed" : "requested", payout.status)}</div></div>`).join("")}</div></section>
-      <section class="seller-card"><div class="seller-card-header"><div><h2>Payout method</h2></div></div><div class="payout-method"><span class="trust-icon">${icon("wallet")}</span><div><strong>${escapeHtml(data.payouts.method)}</strong><span class="muted small">${escapeHtml(data.payouts.schedule)} · usually arrives in 1–2 business days</span></div><button class="ghost-button compact" data-action="seller-change-method">Change</button></div><div class="trust-note" style="margin-top:14px">Keep every payment on Campus Connect. Buyers are protected and you're covered if something goes wrong.</div></section>
+      <section class="seller-card"><div class="seller-card-header"><div><h2>History</h2></div></div>${history.length ? `<div class="seller-table payouts-table"><div class="seller-table-head"><span>Date</span><span>Destination</span><span>Amount</span><span>Status</span></div>${history.map((payout) => `<div class="seller-row"><div class="cell" data-label="Date"><strong>${escapeHtml(longDate(payout.at))}</strong></div><div class="cell" data-label="To"><span class="muted small">${escapeHtml(payouts.method)}</span></div><div class="cell" data-label="Amount"><strong>${dollars(payout.amount)}</strong></div><div class="cell" data-label="Status">${statusPill(payout.status === "Paid" ? "completed" : "requested", payout.status)}</div></div>`).join("")}</div>` : `<div class="empty-state seller-empty"><div class="empty-shape">$</div><h3>No payouts yet.</h3><p class="muted">Completed orders show here after Stripe pays out.</p></div>`}</section>
+      <section class="seller-card"><div class="seller-card-header"><div><h2>Payout method</h2></div></div><div class="payout-method"><span class="trust-icon">${icon("wallet")}</span><div><strong>${escapeHtml(payouts.method || "Not connected")}</strong><span class="muted small">${escapeHtml(statusHint)}</span></div></div>${payouts.onboardingComplete ? "" : `<div class="button-row" style="margin-top:14px"><button type="button" class="primary-button" data-action="seller-connect-payouts">${payouts.stripeConnected ? "Finish Stripe setup" : "Connect Stripe"} ${icon("arrow")}</button></div>`}<div class="trust-note" style="margin-top:14px">There is no manual withdraw. Money goes to Stripe Connect after the buyer confirms pickup, a session ends, or a ticket is scanned. Keep every payment on Campus Connect.</div></section>
     </div>`;
-}
-
-function openWithdrawModal() {
-  renderModal(`<div class="eyebrow">Withdraw</div><h2>Send money to ${escapeHtml(data.payouts.method)}.</h2><p class="muted">${dollars(data.payouts.available)} is available. Demo only, so no money moves.</p><form data-form="seller-withdraw"><div class="field"><label for="withdraw-amount">Amount ($)</label><input id="withdraw-amount" name="amount" type="number" min="1" step="0.01" max="${data.payouts.available.toFixed(2)}" value="${data.payouts.available.toFixed(2)}" required /></div><div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button><button class="primary-button" type="submit">Withdraw ${icon("arrow")}</button></div></form>`);
-}
-
-function openPayoutMethodModal() {
-  renderModal(`<div class="eyebrow">Payout method</div><h2>Where should payouts go?</h2><p class="muted">Payouts go to ${escapeHtml(data.payouts.method)} now. Demo only, so no bank is contacted.</p><form data-form="seller-payout-method"><div class="form-grid"><div class="field"><label for="payout-type">Account type</label><select id="payout-type" name="type"><option>Checking</option><option>Savings</option></select></div><div class="field"><label for="payout-last4">Last four digits</label><input id="payout-last4" name="last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="4821" /></div></div><div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button><button class="primary-button" type="submit">Save method ${icon("check")}</button></div></form>`);
 }
 
 /* ---------- Views ---------- */
 
-/* A buyer view opened from the Seller Hub is a preview: the same page under a banner that leads back. */
+/* A buyer view opened from the Seller Hub is a preview: the same page under a banner that leads back. Signing in is not a preview. */
 Object.entries(VIEWS).forEach(([name, view]) => {
+  if (AUTH_VIEW_NAMES.includes(name)) return;
   VIEWS[name] = () => `${sellerPreviewBanner()}${view()}`;
 });
 
@@ -929,7 +903,6 @@ Object.assign(VIEWS, {
   "seller-inbox": sellerPage(sellerInboxView),
   "seller-notifications": sellerPage(sellerNotificationsView),
   "seller-profile": sellerPage(sellerProfileView),
-  "seller-availability": sellerPage(sellerAvailabilityView),
   "seller-stores": sellerPage(sellerStoresView),
   "seller-store-edit": sellerPage(sellerStoreEditView),
   "seller-reviews": sellerPage(sellerReviewsView),
@@ -944,7 +917,6 @@ Object.assign(NAV_PARENTS, {
   "seller-store-edit": "seller-stores",
   "seller-reviews": "seller-profile",
   "seller-payouts": "seller-profile",
-  "seller-availability": "seller-profile",
   listing: "seller-listings",
   store: "seller-stores",
   seller: "seller-profile"
