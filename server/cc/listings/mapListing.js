@@ -354,6 +354,17 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD', ownedStoreIds } = {}) =
   return attrs;
 };
 
+/**
+ * @param {Object} listing Sharetribe listing
+ * @returns {string} the transaction process its orders and questions go through
+ */
+exports.processAliasFor = listing => {
+  const publicData = listing.attributes?.publicData || {};
+  return (
+    publicData.transactionProcessAlias || PROCESS_ALIAS[publicData.kind] || PROCESS_ALIAS.product
+  );
+};
+
 exports.accentOf = accentOf;
 exports.emojiOf = emojiOf;
 exports.wholeQuantity = wholeQuantity;
