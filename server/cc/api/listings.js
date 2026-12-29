@@ -6,7 +6,7 @@ const { types } = require('sharetribe-flex-sdk');
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
-const { ownedStoreId, storeIdsOf } = require('./stores');
+const { ownedStoreId, storeIdsOf, saveListingCollection } = require('./stores');
 const { assertPayoutsReady } = require('./payouts');
 const { assertWithinLimit } = require('./limits');
 const {
@@ -229,6 +229,29 @@ const copyListingImages = async (sdk, listing, included) => {
   return images;
 };
 
+/**
+ * Listings created before the form saved a store id never showed on the store page.
+ * Opening Seller Hub puts those listings on the seller's store.
+ */
+const attachListingsToStore = async (sdk, user, listings) => {
+  const storeId = storeIdsOf(user)[0];
+  if (!storeId) return;
+  for (const listing of listings) {
+    const current = listing.attributes?.publicData?.storeId;
+    if (current && storeIdsOf(user).includes(String(current))) continue;
+    if (isRemovedListing(listing)) continue;
+    try {
+      await sdk.ownListings.update({
+        id: listing.id,
+        publicData: { ...(listing.attributes.publicData || {}), storeId },
+      });
+      listing.attributes.publicData = { ...(listing.attributes.publicData || {}), storeId };
+    } catch (e) {
+      // The list still loads. The next visit tries again.
+    }
+  }
+};
+
 const asUuid = id => {
   if (!id) {
     throw httpError(400, 'listing-id-required', 'That listing is missing.');
@@ -278,6 +301,9 @@ exports.list = async (req, res) => {
   // Sellers also see paused listings (closed on Sharetribe) and drafts. Buyers only get
   // published listings. A published listing can't be deleted in Sharetribe, so a delete closes
   // it and flags it as removed. Those are left out here instead of coming back as paused.
+  if (mine && user) {
+    await attachListingsToStore(sdk, user, response.data.data);
+  }
   let listings = response.data.data
     .filter(listing => !isRemovedListing(listing))
     .map(listing => toCampusListing(listing, included));
@@ -434,8 +460,12 @@ exports.create = async (req, res) => {
   const stock = typedStock == null || typedStock === '' ? 1 : stockOf(typedStock);
 
   const ownedStoreIds = storeIdsOf(user);
-  // Reject a shop the caller does not own instead of publishing onto it.
-  const storeId = ownedStoreId(user, fields.storeId);
+  // The listing form does not ask which store. A seller with a store gets the listing on it.
+  // An explicit store still has to be one they own.
+  const storeId =
+    fields.storeId == null || String(fields.storeId).trim() === ''
+      ? ownedStoreIds[0] || null
+      : ownedStoreId(user, fields.storeId);
   const attrs = toSharetribeAttrs({ ...fields, storeId }, { ownedStoreIds });
   const imageIds = Array.isArray(fields.imageIds)
     ? fields.imageIds.map(id => new UUID(id))
@@ -511,7 +541,7 @@ exports.update = async (req, res) => {
       ? ownedStoreId(user, fields.storeId)
       : before.storeId && ownedStoreIds.includes(String(before.storeId))
       ? String(before.storeId)
-      : null;
+      : ownedStoreIds[0] || null;
   const attrs = toSharetribeAttrs({ ...before, ...fields, storeId }, { ownedStoreIds });
   const kind = attrs.publicData.kind;
   // Pausing or closing an event that is over must still work, so only check a changed event.
@@ -576,6 +606,16 @@ exports.update = async (req, res) => {
       if (oldTotal !== newStock) {
         await setStock(sdk, id, oldTotal, newStock);
       }
+    }
+
+    if ('collection' in fields) {
+      await saveListingCollection(
+        sdk,
+        user,
+        storeId,
+        current.listing.id.uuid || String(id.uuid || id),
+        fields.collection
+      );
     }
 
     const { listing, included } = await showOwn(sdk, id);

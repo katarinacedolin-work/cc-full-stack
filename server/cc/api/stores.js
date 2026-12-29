@@ -41,6 +41,47 @@ exports.storeIdsOf = user =>
     .filter(Boolean);
 
 /**
+ * Puts a listing in one of the seller's store collections, and takes it out of the others.
+ * Buyers browse collections by the listing ids saved on the store, so this is what makes a
+ * collection choice show up on the store page.
+ *
+ * @param {Object} sdk Sharetribe SDK for the signed-in seller
+ * @param {Object} user current user
+ * @param {string|null} storeId
+ * @param {string} listingId
+ * @param {string} collectionName empty when the listing should leave every collection
+ */
+exports.saveListingCollection = async (sdk, user, storeId, listingId, collectionName) => {
+  if (!storeId || !listingId) return;
+  const stores = storesOf(user);
+  const current = stores.find(store => String(store.id) === String(storeId));
+  if (!current) return;
+  const wanted = String(collectionName || '').trim();
+  const listingKey = String(listingId);
+  const collections = (Array.isArray(current.collections) ? current.collections : []).map(
+    collection => ({
+      ...collection,
+      listingIds: (Array.isArray(collection.listingIds) ? collection.listingIds : []).filter(
+        id => String(id) !== listingKey
+      ),
+    })
+  );
+  if (wanted) {
+    const target = collections.find(collection => collection.name === wanted);
+    if (target) target.listingIds = [...target.listingIds, listingKey];
+  }
+  const nextStores = stores.map(store =>
+    String(store.id) === String(current.id) ? { ...current, collections } : store
+  );
+  await sdk.currentUser.updateProfile({
+    publicData: {
+      ...(user.attributes?.profile?.publicData || {}),
+      stores: nextStores,
+    },
+  });
+};
+
+/**
  * Store id to write onto a listing. Empty means the listing is not in a store.
  * Any other id must already be on the signed-in seller's profile, so a listing
  * cannot be published onto a demo shop or another seller's storefront.

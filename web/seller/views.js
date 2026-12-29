@@ -826,6 +826,7 @@ function sellerStoreEditView() {
         <h3 class="editor-section-title">Collections</h3>
         <p class="muted small">Collections are the chips buyers use to browse your store.</p>
         <div class="collection-editor">${collections || `<p class="muted small">No collections yet.</p>`}</div>
+        <button class="ghost-button" type="button" data-action="seller-add-collection">${icon("plus")} Add a collection</button>
         <div class="button-row" style="margin-top: 22px"><button class="primary-button" type="submit">Save store ${icon("check")}</button><button class="ghost-button" type="button" data-view="seller-stores">Cancel</button></div>
       </form>
       <aside class="editor-side"><div class="eyebrow">Card preview</div><div id="seller-store-preview" class="editor-preview">${storeCard(draftStore())}</div><div class="trust-note" style="margin-top:14px">Policies are shown to buyers again before checkout.</div></aside>
