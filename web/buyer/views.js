@@ -806,7 +806,7 @@ function storesView() {
 function contentBoardCard(item, action, { picture = true } = {}) {
   const figure = `<span class="board-card-emoji" aria-hidden="true">${emojiHtml(item.emoji)}</span>`;
   const visual = picture
-    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure)
+    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure, { image: item.image || "" })
     : "";
   const face = `${visual}
       <span class="board-card-body">
@@ -831,7 +831,7 @@ function boardInquiryDetail(kind, item) {
     ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing", { picture: !job })).join("")}</div></section>`
     : "";
   return `<div class="page-top-row">${backButton(`${icon("chevron-left")} Back to ${backLabel}`, "back-button")}<div class="button-row"><button class="ghost-button" data-action="share" data-path="${kind}/${item.id}">${icon("share")} Share</button></div></div>
-    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`)}</div>`}
+    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`, { image: item.image || "" })}</div>`}
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
         <div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
@@ -955,6 +955,16 @@ function housingPostForm(home) {
       <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" value="${escapeHtml(home?.meta || "")}" /></div>
       <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" value="${escapeHtml(home?.price || "")}" /></div>
       <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?">${escapeHtml(home?.summary || "")}</textarea></div>
+      <div class="field full housing-photo-field">
+        <label for="housing-photo">Photo</label>
+        <span class="field-note">Add a photo of the place. Students see it on the board.</span>
+        ${state.housingPhotoUrl ? `<img class="housing-photo-preview" src="${escapeHtml(state.housingPhotoUrl)}" alt="Photo of the place" />` : ""}
+        <input id="housing-photo" type="file" accept="image/*" ${state.housingPhotoUploading ? "disabled" : ""} />
+        <div class="button-row">
+          <span class="small muted">${state.housingPhotoUploading ? "Uploading photo…" : state.housingPhotoUrl ? "Photo added." : "Optional. JPG, PNG, or WebP."}</span>
+          ${state.housingPhotoUrl ? `<button class="ghost-button" type="button" data-action="remove-housing-photo">Remove photo</button>` : ""}
+        </div>
+      </div>
     </div>
     <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">${editing ? "Save changes" : `Post place ${icon("arrow")}`}</button><button class="ghost-button" type="button" data-action="${editing ? "cancel-board-edit" : "toggle-housing-form"}">Cancel</button></div>
   </form>`;

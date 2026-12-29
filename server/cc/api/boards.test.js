@@ -97,6 +97,7 @@ afterAll(async () => {
   await db.query('delete from notifications where user_id = any($1)', [people]);
   await db.query('delete from user_activity where user_id = any($1)', [people]);
   await db.query('delete from board_posts where author_id = any($1)', [people]);
+  await db.query('delete from uploaded_images where user_id = any($1)', [people]);
   await db.query('delete from support_cases where user_id = any($1)', [people]);
   await db.query('delete from directory_entries where id = any($1)', [ENTRY_IDS]);
   await db.close();
@@ -149,6 +150,69 @@ maybe('board routes', () => {
       'Dog walker',
       'Move-in helper',
     ]);
+  });
+
+  it('keeps the photo a student uploaded with a housing post', async () => {
+    const imageId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    const imageUrl = 'https://sharetribe.imgix.net/college-area-room.jpg';
+    await db.query(
+      'insert into uploaded_images (image_id, user_id, url) values ($1, $2, $3)',
+      [imageId, POSTER, imageUrl]
+    );
+    const posted = await call(boards.create, POSTER, {
+      body: {
+        kind: 'housing',
+        title: 'Private room in a 3-bedroom',
+        place: 'College Area',
+        dates: 'Jan–May',
+        rent: '$900/mo',
+        summary: 'Furnished, two roommates.',
+        imageId,
+        imageUrl: 'https://attacker.example/room.jpg',
+      },
+    });
+    expect(posted.post).toMatchObject({ title: 'Private room in a 3-bedroom', image: imageUrl, mine: true });
+    const [seen] = ours(await boardOf('housing', READER));
+    expect(seen).toMatchObject({ id: posted.post.id, image: imageUrl, mine: false });
+
+    await expect(
+      call(boards.create, READER, {
+        body: {
+          kind: 'housing',
+          title: 'Someone else\'s photo',
+          place: 'College Area',
+          dates: 'Jan–May',
+          rent: '$900/mo',
+          summary: 'Furnished.',
+          imageId,
+        },
+      })
+    ).rejects.toMatchObject({ status: 400, code: 'photo-invalid' });
+
+    const kept = await call(boards.update, POSTER, {
+      params: { id: posted.post.id },
+      body: {
+        title: 'Private room, now with parking',
+        place: 'College Area',
+        dates: 'Jan–May',
+        rent: '$950/mo',
+        summary: 'Furnished, two roommates.',
+      },
+    });
+    expect(kept.post).toMatchObject({ title: 'Private room, now with parking', image: imageUrl });
+
+    const cleared = await call(boards.update, POSTER, {
+      params: { id: posted.post.id },
+      body: {
+        title: 'Private room, now with parking',
+        place: 'College Area',
+        dates: 'Jan–May',
+        rent: '$950/mo',
+        summary: 'Furnished, two roommates.',
+        removePhoto: true,
+      },
+    });
+    expect(cleared.post.image).toBe('');
   });
 
   it('refuses a post with a blank answer, and a board that does not exist', async () => {

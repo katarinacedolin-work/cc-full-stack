@@ -7,17 +7,21 @@ jest.mock('./requireUser', () => ({
   requireUser: jest.fn(),
   requireApprovedUser: jest.fn(),
 }));
+jest.mock('../db', () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) }));
 
 const http = require('http');
 const express = require('express');
 const { httpError } = require('../auth/httpError');
 const { requireApprovedUser } = require('./requireUser');
 const images = require('./images');
+const db = require('../db');
 const router = require('./index');
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
 
-const uploadResponse = (variants = { 'listing-card': { url: 'https://img.test/card.jpg' } }) => ({
+const uploadResponse = (
+  variants = { 'listing-card': { url: 'https://sharetribe.imgix.net/card.jpg' } }
+) => ({
   data: { data: { id: { uuid: 'image-1' }, attributes: { variants } } },
 });
 
@@ -153,8 +157,13 @@ describe('POST /api/cc/images', () => {
 
       expect(res.status).toBe(201);
       expect(await res.json()).toEqual({
-        image: { id: 'image-1', url: 'https://img.test/card.jpg', filename: 'my_photo.jpg' },
+        image: { id: 'image-1', url: 'https://sharetribe.imgix.net/card.jpg', filename: 'my_photo.jpg' },
       });
+      expect(db.query).toHaveBeenCalledWith(expect.stringContaining('uploaded_images'), [
+        'image-1',
+        'user-1',
+        'https://sharetribe.imgix.net/card.jpg',
+      ]);
       expect(sdk.images.upload).toHaveBeenCalledTimes(1);
       const [params, options] = sdk.images.upload.mock.calls[0];
       expect(Buffer.isBuffer(params.image)).toBe(true);
@@ -170,12 +179,12 @@ describe('POST /api/cc/images', () => {
 
     it('falls back to the first variant when no preferred one exists', async () => {
       sdk.images.upload.mockResolvedValue(
-        uploadResponse({ other: { url: 'https://img.test/other.jpg' } })
+        uploadResponse({ other: { url: 'https://sharetribe.imgix.net/other.jpg' } })
       );
 
       const res = await post(JPEG);
 
-      expect((await res.json()).image.url).toBe('https://img.test/other.jpg');
+      expect((await res.json()).image.url).toBe('https://sharetribe.imgix.net/other.jpg');
     });
 
     it('answers 400 when the body is empty', async () => {

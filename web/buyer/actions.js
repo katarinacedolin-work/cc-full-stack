@@ -319,15 +319,42 @@ Object.assign(ACTIONS, {
     render();
     document.querySelector("#sdsu-jobs")?.scrollIntoView({ block: "start" });
   },
-  "toggle-housing-form": update(() => ({ housingFormOpen: !state.housingFormOpen })),
+  "toggle-housing-form": () => {
+    Object.assign(state, {
+      housingFormOpen: !state.housingFormOpen,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+      housingPhotoRemoved: false,
+    });
+    render();
+    if (state.housingFormOpen) document.querySelector('form[data-form="post-housing"]')?.scrollIntoView({ block: "center" });
+  },
+  "remove-housing-photo": update(() => ({ housingPhotoUrl: "", housingPhotoId: "", housingPhotoUploading: false, housingPhotoRemoved: true })),
   "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false, editingBoardPostId: null }),
   "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
   "open-housing": (target) => setView("housing", { selectedHousingId: target.dataset.id, selectedAgentId: null, selectedApartmentId: null, housingFormOpen: false, editingBoardPostId: null }),
   "open-agent": (target) => setView("housing", { selectedAgentId: target.dataset.id, selectedHousingId: null, selectedApartmentId: null, housingFormOpen: false }),
   "open-apartment": (target) => setView("housing", { selectedApartmentId: target.dataset.id, selectedHousingId: null, selectedAgentId: null, housingFormOpen: false }),
   "close-board-item": update(() => ({ selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null, selectedAgentId: null, selectedApartmentId: null, editingBoardPostId: null })),
-  "edit-board-post": update((target) => ({ editingBoardPostId: target.dataset.id })),
-  "cancel-board-edit": update(() => ({ editingBoardPostId: null })),
+  "edit-board-post": (target) => {
+    const home = data.housing.find((entry) => entry.id === target.dataset.id);
+    Object.assign(state, {
+      editingBoardPostId: target.dataset.id,
+      housingPhotoUrl: home?.image || "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+      housingPhotoRemoved: false,
+    });
+    render();
+  },
+  "cancel-board-edit": update(() => ({
+    editingBoardPostId: null,
+    housingPhotoUrl: "",
+    housingPhotoId: "",
+    housingPhotoUploading: false,
+    housingPhotoRemoved: false,
+  })),
   /* Takes down one of your own posts: a job, a place or a ticket post. */
   "remove-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
@@ -381,8 +408,20 @@ Object.assign(FORMS, {
     showToast("Your job is on the board.");
   },
   "post-housing": async (fields) => {
-    await api.postHousing(fields);
-    state.housingFormOpen = false;
+    if (state.housingPhotoUploading) {
+      showToast("Wait for the photo to finish uploading.", "error");
+      return;
+    }
+    await api.postHousing({
+      ...fields,
+      imageId: state.housingPhotoId,
+    });
+    Object.assign(state, {
+      housingFormOpen: false,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+    });
     await refresh("housing");
     showToast("Your place is on the board.");
   },
@@ -393,8 +432,22 @@ Object.assign(FORMS, {
     showToast("Your job was updated.");
   },
   "edit-housing": async (fields, form) => {
-    await api.updateBoardPost(form.dataset.id, fields);
-    state.editingBoardPostId = null;
+    if (state.housingPhotoUploading) {
+      showToast("Wait for the photo to finish uploading.", "error");
+      return;
+    }
+    await api.updateBoardPost(form.dataset.id, {
+      ...fields,
+      ...(state.housingPhotoId ? { imageId: state.housingPhotoId } : {}),
+      ...(state.housingPhotoRemoved ? { removePhoto: true } : {}),
+    });
+    Object.assign(state, {
+      editingBoardPostId: null,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+      housingPhotoRemoved: false,
+    });
     await refresh("housing", "conversations");
     showToast("Your place was updated.");
   },
@@ -511,6 +564,43 @@ if (!IS_SELLER) {
     await load("conversations", "notifications", "orders");
     showChanges(BUYER_LIVE_VIEWS);
   }));
+
+  /* A housing photo is uploaded as soon as it is chosen, so a redraw does not lose the file. */
+  document.addEventListener("change", (event) => {
+    if (event.target.id !== "housing-photo") return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    run(async () => {
+      if (!file.type.startsWith("image/")) {
+        showToast("Choose a photo.", "error");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast("Photos must be 10 MB or smaller.", "error");
+        return;
+      }
+      const drafts = formDrafts();
+      state.housingPhotoUploading = true;
+      render();
+      restoreFormDrafts(drafts);
+      try {
+        const image = await api.uploadListingImage(file);
+        if (!image?.url || !image?.id) throw new Error("Could not upload that photo.");
+        state.housingPhotoUrl = image.url;
+        state.housingPhotoId = image.id;
+        state.housingPhotoRemoved = false;
+      } catch (error) {
+        state.housingPhotoUrl = "";
+        state.housingPhotoId = "";
+        showToast(error.message || "Could not upload that photo.", "error");
+      } finally {
+        const kept = formDrafts();
+        state.housingPhotoUploading = false;
+        render();
+        restoreFormDrafts(kept);
+      }
+    });
+  });
 
   /* Ctrl or ⌘ K jumps to search. */
   document.addEventListener("keydown", (event) => {

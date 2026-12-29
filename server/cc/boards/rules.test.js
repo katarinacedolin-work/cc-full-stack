@@ -34,6 +34,33 @@ describe('readPost', () => {
     expect(post.details).toEqual({ place: 'College Area', dates: 'Jan–May', rent: '$900/mo' });
   });
 
+  it('keeps a housing photo that was uploaded, and refuses a link that is not one', () => {
+    const housing = {
+      kind: 'housing',
+      title: 'Private room in a 3-bedroom',
+      place: 'College Area',
+      dates: 'Jan–May',
+      rent: '$900/mo',
+      summary: 'Furnished.',
+    };
+    const imageId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    expect(
+      readPost({
+        ...housing,
+        imageId,
+        imageUrl: 'https://attacker.example/room.jpg',
+      }).details
+    ).toEqual({
+      place: 'College Area',
+      dates: 'Jan–May',
+      rent: '$900/mo',
+      imageId,
+    });
+    expect(() => readPost({ ...housing, imageId: 'not-an-image' })).toThrow(
+      expect.objectContaining({ status: 400, code: 'photo-invalid' })
+    );
+  });
+
   it('says what is missing', () => {
     expect(() => readPost({ ...job, pay: '   ' })).toThrow(
       'Fill in the title, where, schedule, pay, and description.'

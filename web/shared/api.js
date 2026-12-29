@@ -337,7 +337,7 @@ const api = (() => {
     /** `fields`: title, where, schedule, pay, summary. */
     postJob: (fields) => postToBoard("job", fields),
 
-    /** `fields`: title, place, dates, rent, summary. */
+    /** `fields`: title, place, dates, rent, summary, and an optional uploaded photo. */
     postHousing: (fields) => postToBoard("housing", fields),
 
     /** `kind` is "resell" (with a price) or "request". */

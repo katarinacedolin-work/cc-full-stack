@@ -3,6 +3,7 @@
  */
 
 const { accentFor, initialsOf } = require('../people');
+const { photoUrlOf } = require('./rules');
 
 // The colors a board card comes in.
 const CARD_ACCENTS = ['coral', 'butter', 'sky', 'mint', 'lilac'];
@@ -53,6 +54,13 @@ const toJob = (row, viewerId) => {
 
 const toHousing = (row, viewerId) => {
   const { place, dates, rent } = row.details;
+  let image = '';
+  try {
+    image = photoUrlOf(row.details.imageUrl);
+  } catch (e) {
+    // A stored link that is no longer a photo is left off. The card keeps its placeholder.
+    image = '';
+  }
   return {
     id: String(row.id),
     title: row.title,
@@ -62,6 +70,7 @@ const toHousing = (row, viewerId) => {
     accent: cardAccent(row.id),
     emoji: '🏠',
     summary: row.summary,
+    image,
     facts: [['Dates', dates], ['Rent', rent], ['Place', place]],
     ...person(row, viewerId),
   };
