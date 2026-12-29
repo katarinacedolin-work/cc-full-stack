@@ -138,7 +138,13 @@ describe('buyer cancel of a service booking', () => {
   it('returns the cancelled order when a successful cancel is retried', async () => {
     showOrder('transition/cancel', hoursFromNow(48));
     db.query.mockResolvedValue({
-      rows: [{ cancel_reason: 'I no longer need this', cancelled_by: 'buyer' }],
+      rows: [
+        {
+          cancel_reason: 'I no longer need this',
+          cancelled_by: 'buyer',
+          cancel_message_sent: true,
+        },
+      ],
     });
     const res = mockRes();
     await orders.buyerCancel(
@@ -148,6 +154,52 @@ describe('buyer cancel of a service booking', () => {
     expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
     expect(sdk.messages.send).not.toHaveBeenCalled();
     expect(res.json.mock.calls[0][0].order.status).toBe('cancelled');
+  });
+
+  it('sends the seller message when the reason was saved and the message was not', async () => {
+    showOrder('transition/cancel', hoursFromNow(48));
+    db.query.mockResolvedValue({
+      rows: [
+        {
+          cancelled_by: 'buyer',
+          cancel_reason: 'I no longer need this',
+          cancel_message_sent: false,
+        },
+      ],
+    });
+    await orders.buyerCancel(
+      { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+      mockRes()
+    );
+    expect(sdk.messages.send).toHaveBeenCalledWith({
+      transactionId: expect.anything(),
+      content: 'Booking cancelled: I no longer need this',
+    });
+  });
+
+  it('does not refund when the buyer cancel cannot be recorded', async () => {
+    showOrder('transition/accept', hoursFromNow(48));
+    db.query.mockRejectedValue(new Error('flags unavailable'));
+    await expect(
+      orders.buyerCancel(
+        { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+        mockRes()
+      )
+    ).rejects.toThrow('flags unavailable');
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+  });
+
+  it('clears the buyer mark when the refund does not go through', async () => {
+    showOrder('transition/accept', hoursFromNow(48));
+    integrationSdk.transactions.transition.mockRejectedValue({ status: 500 });
+    await expect(
+      orders.buyerCancel(
+        { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+        mockRes()
+      )
+    ).rejects.toMatchObject({ status: 500, code: 'cancel-failed' });
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('cancelled_by = null'), ['tx-1']);
+    expect(sdk.messages.send).not.toHaveBeenCalled();
   });
 
   it('finishes the reason and seller message when a cancel stopped after the refund', async () => {
