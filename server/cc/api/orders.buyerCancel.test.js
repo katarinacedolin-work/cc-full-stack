@@ -137,13 +137,42 @@ describe('buyer cancel of a service booking', () => {
 
   it('returns the cancelled order when a successful cancel is retried', async () => {
     showOrder('transition/cancel', hoursFromNow(48));
+    db.query.mockResolvedValue({
+      rows: [{ cancel_reason: 'I no longer need this', cancelled_by: 'buyer' }],
+    });
     const res = mockRes();
     await orders.buyerCancel(
       { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
       res
     );
     expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+    expect(sdk.messages.send).not.toHaveBeenCalled();
     expect(res.json.mock.calls[0][0].order.status).toBe('cancelled');
+  });
+
+  it('finishes the reason and seller message when a cancel stopped after the refund', async () => {
+    showOrder('transition/cancel', hoursFromNow(48));
+    db.query.mockResolvedValue({ rows: [{ cancelled_by: 'buyer', cancel_reason: null }] });
+    await orders.buyerCancel(
+      { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+      mockRes()
+    );
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+    expect(sdk.messages.send).toHaveBeenCalledWith({
+      transactionId: expect.anything(),
+      content: 'Booking cancelled: I no longer need this',
+    });
+  });
+
+  it('does not treat a seller cancellation as the buyer cancelling', async () => {
+    showOrder('transition/cancel', hoursFromNow(48));
+    await expect(
+      orders.buyerCancel(
+        { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+        mockRes()
+      )
+    ).rejects.toMatchObject({ status: 409, code: 'already-cancelled' });
+    expect(sdk.messages.send).not.toHaveBeenCalled();
   });
 
   it('refuses a cancel with no reason', async () => {

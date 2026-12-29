@@ -74,12 +74,13 @@ const isTransitionNotAllowed = error =>
 
 const getFlags = async transactionId => {
   const { rows } = await db.query(
-    'select ready_for_pickup, cancel_reason from order_flags where transaction_id = $1',
+    'select ready_for_pickup, cancel_reason, cancelled_by from order_flags where transaction_id = $1',
     [transactionId]
   );
   return {
     readyForPickup: Boolean(rows[0]?.ready_for_pickup),
     cancelReason: rows[0]?.cancel_reason || '',
+    cancelledBy: rows[0]?.cancelled_by || '',
   };
 };
 
@@ -115,14 +116,41 @@ const extrasFor = async (tx, userId) => {
   return { ...flags, ticket: ticketView(tickets.get(tx.id.uuid), tx, userId) };
 };
 
+const markBuyerCancel = async transactionId => {
+  await db.query(
+    `insert into order_flags (transaction_id, cancelled_by, updated_at)
+     values ($1, 'buyer', now())
+     on conflict (transaction_id) do update
+       set cancelled_by = 'buyer', updated_at = now()`,
+    [transactionId]
+  );
+};
+
 const saveCancelReason = async (transactionId, reason) => {
   await db.query(
-    `insert into order_flags (transaction_id, cancel_reason, updated_at)
-     values ($1, $2, now())
+    `insert into order_flags (transaction_id, cancel_reason, cancelled_by, updated_at)
+     values ($1, $2, 'buyer', now())
      on conflict (transaction_id) do update
-       set cancel_reason = excluded.cancel_reason, updated_at = now()`,
+       set cancel_reason = excluded.cancel_reason, cancelled_by = 'buyer', updated_at = now()`,
     [transactionId, reason]
   );
+};
+
+/** Saves the buyer's reason and tells the seller, unless that already happened. */
+const finishBuyerCancel = async (sdk, tx, reason) => {
+  const flags = await getFlagsOrNone(tx.id.uuid);
+  if (flags.cancelReason) return;
+  await saveCancelReason(tx.id.uuid, reason).catch(e =>
+    log.error(e, 'cc-order-cancel-reason-failed')
+  );
+  try {
+    await sdk.messages.send({
+      transactionId: tx.id,
+      content: `Booking cancelled: ${reason}`,
+    });
+  } catch (e) {
+    // The refund already went through. The reason is still stored on the order.
+  }
 };
 
 const setReadyFlag = async (transactionId, ready) => {
@@ -196,13 +224,14 @@ const getFlagsFor = async transactionIds => {
   if (transactionIds.length === 0) return flags;
   try {
     const { rows } = await db.query(
-      'select transaction_id, ready_for_pickup, cancel_reason from order_flags where transaction_id = any($1)',
+      'select transaction_id, ready_for_pickup, cancel_reason, cancelled_by from order_flags where transaction_id = any($1)',
       [transactionIds]
     );
     rows.forEach(row => {
       flags.set(row.transaction_id, {
         readyForPickup: Boolean(row.ready_for_pickup),
         cancelReason: row.cancel_reason || '',
+        cancelledBy: row.cancelled_by || '',
       });
     });
   } catch (e) {
@@ -760,7 +789,14 @@ exports.buyerCancel = async (req, res) => {
     throw httpError(400, 'text-too-long', 'Keep the cancellation reason shorter.');
   }
 
-  if (/cancel/i.test(tx.attributes.lastTransition || '')) {
+  const cancelReason = message ? `${reason}. ${message}` : reason;
+  const alreadyCancelled = /cancel/i.test(tx.attributes.lastTransition || '');
+  if (alreadyCancelled) {
+    const flags = await getFlagsOrNone(tx.id.uuid);
+    if (flags.cancelledBy !== 'buyer') {
+      throw httpError(409, 'already-cancelled', 'This booking was already cancelled.');
+    }
+    await finishBuyerCancel(sdk, tx, cancelReason);
     const extras = await extrasFor(tx, user.id.uuid);
     res.json({ order: toCampusOrder(tx, included, extras) });
     return;
@@ -774,6 +810,10 @@ exports.buyerCancel = async (req, res) => {
       'This booking can be cancelled until 24 hours before the appointment.'
     );
   }
+
+  // Mark the buyer as the one cancelling before the refund, so a retry can finish the
+  // reason and the seller message if this request stops after Sharetribe cancels it.
+  await markBuyerCancel(tx.id.uuid).catch(e => log.error(e, 'cc-order-cancel-mark-failed'));
 
   try {
     await getIntegrationSdk().transactions.transition({
@@ -794,19 +834,7 @@ exports.buyerCancel = async (req, res) => {
     }
   }
 
-  const cancelReason = message ? `${reason}. ${message}` : reason;
-  await saveCancelReason(tx.id.uuid, cancelReason).catch(e =>
-    log.error(e, 'cc-order-cancel-reason-failed')
-  );
-
-  try {
-    await sdk.messages.send({
-      transactionId: tx.id,
-      content: `Booking cancelled: ${cancelReason}`,
-    });
-  } catch (e) {
-    // The refund already went through. The reason is still stored on the order.
-  }
+  await finishBuyerCancel(sdk, tx, cancelReason);
 
   const refreshed = await loadTransaction(sdk, req.params.id);
   const extras = await extrasFor(refreshed.tx, user.id.uuid);
