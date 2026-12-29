@@ -3,6 +3,7 @@
  */
 
 const db = require('../db');
+const notifications = require('../notifications/store');
 
 const ON_BOARD = `status = 'open' and not hidden and expires_at > now()`;
 
@@ -86,12 +87,26 @@ exports.close = async ({ id, authorId }) => {
  */
 exports.update = async ({ id, authorId, title, summary, details }) => {
   if (!isId(id)) return null;
-  const { rows } = await db.query(
-    `update board_posts
-     set title = $3, summary = $4, details = $5
-     where id = $1 and author_id = $2 and kind in ('job', 'housing') and ${ON_BOARD}
-     returning *`,
-    [id, authorId, title, summary, JSON.stringify(details)]
-  );
-  return rows[0] || null;
+  // The post and the conversations about it change together, and the row lock keeps an
+  // earlier edit from writing its title back after a later edit has been saved.
+  return db.transaction(async client => {
+    const { rows } = await client.query(
+      `update board_posts
+       set title = $3, summary = $4, details = $5
+       where id = $1 and author_id = $2 and kind in ('job', 'housing') and ${ON_BOARD}
+       returning *`,
+      [id, authorId, title, summary, JSON.stringify(details)]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const threads = await client.query(
+      `update threads set context_title = $1
+       where context_id = $2 and kind = $3
+       returning starter_id, owner_id`,
+      [row.title, String(row.id), row.kind]
+    );
+    const people = threads.rows.flatMap(thread => [thread.starter_id, thread.owner_id]);
+    await notifications.touch(people, client);
+    return row;
+  });
 };

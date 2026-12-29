@@ -243,6 +243,7 @@ maybe('board routes', () => {
   });
 
   it('lets the author edit a job, and shows the new title on the board', async () => {
+    const readerChangedBefore = await notifications.changedAt(READER);
     const edited = await call(boards.update, POSTER, {
       params: { id: jobId },
       body: { ...job, title: 'Move-out helper', pay: '$22/hr' },
@@ -260,6 +261,11 @@ maybe('board routes', () => {
       query: { side: 'buyer' },
     });
     expect(inbox.map(conversation => conversation.context)).toContain('Move-out helper');
+    const { conversations: readerInbox } = await call(conversations.list, READER, {
+      query: { side: 'buyer' },
+    });
+    expect(readerInbox.map(conversation => conversation.context)).toContain('Move-out helper');
+    expect(await notifications.changedAt(READER)).not.toBe(readerChangedBefore);
   });
 
   it('does not let someone else edit a post, or edit a ticket post', async () => {

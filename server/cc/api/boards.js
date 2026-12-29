@@ -8,7 +8,6 @@
 const { httpError } = require('../auth/httpError');
 const { createRateLimiter } = require('../auth/rateLimit');
 const { displayNameOf } = require('../people');
-const db = require('../db');
 const store = require('../boards/store');
 const { readPost, isBoard } = require('../boards/rules');
 const { toPost } = require('../boards/mapPost');
@@ -71,11 +70,6 @@ exports.update = async (req, res) => {
     details: post.details,
   });
   if (!row) throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
-  await db.query(
-    `update threads set context_title = $1
-     where context_id = $2 and kind = $3`,
-    [row.title, String(row.id), row.kind]
-  );
   res.json({ post: toPost(row, userId) });
 };
 
