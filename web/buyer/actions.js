@@ -63,6 +63,22 @@ function openOrderProblemModal(orderId) {
     </form>`);
 }
 
+function openServiceCancelModal(orderId) {
+  renderModal(`<div class="eyebrow">Cancel booking</div><h2>Cancel this service?</h2>
+    <p class="muted">You can cancel until 24 hours before the appointment. You get a full refund. A reason is required.</p>
+    <form data-form="cancel-service-booking" data-id="${escapeHtml(orderId)}">
+      <div class="field"><label for="service-cancel-reason">Reason</label><select id="service-cancel-reason" name="reason" required>
+        <option value="">Choose a reason</option>
+        <option>I can't make that time</option>
+        <option>I booked the wrong time</option>
+        <option>I no longer need this</option>
+        <option>Other</option>
+      </select></div>
+      <div class="field"><label for="service-cancel-message">Details</label><textarea id="service-cancel-message" name="message" maxlength="1000" placeholder="Add a note if the reason needs one."></textarea></div>
+      <div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Keep booking</button><button class="danger-button" type="submit">Cancel booking</button></div>
+    </form>`);
+}
+
 function openOrderReviewModal(orderId) {
   renderModal(`<div class="eyebrow">Leave a review</div><h2>How did it go?</h2>
     <p class="muted">Reviews are public and tied to this completed order.</p>
@@ -265,6 +281,7 @@ Object.assign(ACTIONS, {
     showToast("Marked as received. Thanks for confirming.");
   },
   "report-order-problem": (target) => openOrderProblemModal(target.dataset.id),
+  "cancel-service-booking": (target) => openServiceCancelModal(target.dataset.id),
   "open-order-review": (target) => openOrderReviewModal(target.dataset.id),
 
   /* Sellers and stores */
@@ -378,6 +395,16 @@ Object.assign(FORMS, {
     await api.updateAccount({ displayName });
     await refresh("account", "session", "sellers", "listings");
     showToast("Account saved.");
+  },
+  "cancel-service-booking": async (fields, form) => {
+    const reason = String(fields.reason || "").trim();
+    const message = String(fields.message || "").trim();
+    if (!reason) throw new Error("Choose a reason to cancel this booking.");
+    if (reason === "Other" && !message) throw new Error("Add a short note for the reason.");
+    await api.cancelServiceBooking(form.dataset.id, { reason, message });
+    closeModal();
+    await refresh("orders", "notifications", "conversations");
+    showToast("Booking cancelled. You were refunded.");
   },
   "submit-order-problem": async (fields, form) => {
     const order = data.orders.find((entry) => entry.id === form.dataset.id);

@@ -432,6 +432,19 @@ const api = (() => {
     /** Buyer confirms pickup ("Got it"). */
     confirmOrderReceived: (orderId) => api.orderAction(orderId, "mark-received"),
 
+    /** Buyer cancels a service booking. The reason is required. */
+    cancelServiceBooking: async (orderId, { reason, message } = {}) => {
+      if (!String(reason || "").trim()) fail("Add a reason to cancel this booking.");
+      if (String(reason).trim() === "Other" && !String(message || "").trim()) {
+        fail("Add a short note for the reason.");
+      }
+      const { order } = await ccFetch(`/orders/${encodeURIComponent(orderId)}/cancel`, {
+        method: "POST",
+        body: { reason, message }
+      });
+      return order;
+    },
+
     /** Buyer opens a dispute after the seller marked the order ready / delivered. */
     reportOrderProblem: (orderId, { reason, message } = {}) =>
       api.orderAction(orderId, "dispute", { reason, message }),
