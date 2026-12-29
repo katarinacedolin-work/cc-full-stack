@@ -116,15 +116,34 @@ describe('buyer cancel of a service booking', () => {
     expect(res.json).toHaveBeenCalled();
   });
 
-  it('withdraws a request the seller has not accepted yet', async () => {
+  it('does not cancel a request the seller has not accepted yet', async () => {
     showOrder('transition/confirm-payment', hoursFromNow(48));
+    await expect(
+      orders.buyerCancel(
+        { params: { id: 'tx-1' }, body: { reason: 'I booked the wrong time' } },
+        mockRes()
+      )
+    ).rejects.toMatchObject({ status: 409, code: 'cancel-window-closed' });
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+  });
+
+  it('requires a note when the reason is Other', async () => {
+    showOrder('transition/accept', hoursFromNow(48));
+    await expect(
+      orders.buyerCancel({ params: { id: 'tx-1' }, body: { reason: 'Other' } }, mockRes())
+    ).rejects.toMatchObject({ status: 400, code: 'reason-required' });
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+  });
+
+  it('returns the cancelled order when a successful cancel is retried', async () => {
+    showOrder('transition/cancel', hoursFromNow(48));
+    const res = mockRes();
     await orders.buyerCancel(
-      { params: { id: 'tx-1' }, body: { reason: 'I booked the wrong time' } },
-      mockRes()
+      { params: { id: 'tx-1' }, body: { reason: 'I no longer need this' } },
+      res
     );
-    expect(integrationSdk.transactions.transition).toHaveBeenCalledWith(
-      expect.objectContaining({ transition: 'transition/operator-decline' })
-    );
+    expect(integrationSdk.transactions.transition).not.toHaveBeenCalled();
+    expect(res.json.mock.calls[0][0].order.status).toBe('cancelled');
   });
 
   it('refuses a cancel with no reason', async () => {

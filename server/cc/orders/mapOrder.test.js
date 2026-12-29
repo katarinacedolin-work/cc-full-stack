@@ -250,5 +250,11 @@ describe('toCampusOrder', () => {
     expect(buyerCanCancelService(booked, booking, Date.parse('2026-12-09T20:00:00.001Z'))).toBe(
       false
     );
+    const waiting = tx({
+      attributes: { processName: 'default-booking', lastTransition: 'transition/confirm-payment' },
+    });
+    expect(buyerCanCancelService(waiting, booking, Date.parse('2026-12-01T20:00:00.000Z'))).toBe(
+      false
+    );
   });
 });

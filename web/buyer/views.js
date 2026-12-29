@@ -554,7 +554,7 @@ function orderView(order) {
     : cancelled
       ? order.cancelReason
         ? `Cancelled and refunded. Reason: ${order.cancelReason}`
-        : "This booking was cancelled and refunded."
+        : "The seller cancelled this order."
       : disputed
         ? "Your report is linked to this order. Keep payments and messages on Campus Connect."
         : completed
@@ -597,7 +597,7 @@ function orderView(order) {
     actionButtons.push(`<button class="ghost-button" data-view="home">Keep exploring</button>`);
   }
 
-  const cancelClosed = service && (waiting || order.status === "confirmed") && !can.buyerCancel && !cancelled && !disputed && !completed;
+  const cancelClosed = service && order.status === "confirmed" && !can.buyerCancel && !cancelled && !disputed && !completed;
   const cancelNote = cancelClosed
     ? `<p class="muted small">Cancellation closed. A service booking can be cancelled until 24 hours before the appointment.</p>`
     : "";

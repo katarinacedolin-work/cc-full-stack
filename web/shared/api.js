@@ -435,6 +435,9 @@ const api = (() => {
     /** Buyer cancels a service booking. The reason is required. */
     cancelServiceBooking: async (orderId, { reason, message } = {}) => {
       if (!String(reason || "").trim()) fail("Add a reason to cancel this booking.");
+      if (String(reason).trim() === "Other" && !String(message || "").trim()) {
+        fail("Add a short note for the reason.");
+      }
       const { order } = await ccFetch(`/orders/${encodeURIComponent(orderId)}/cancel`, {
         method: "POST",
         body: { reason, message }

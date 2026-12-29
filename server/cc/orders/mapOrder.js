@@ -254,7 +254,8 @@ exports.toCampusOrder = (tx, included = [], flags = {}) => {
 
 /**
  * Whether the buyer may still cancel this service booking.
- * Open means paid and not finished: waiting for the seller, or already confirmed.
+ * Only a confirmed booking can be cancelled here. A request the seller has not accepted
+ * stays with the seller, because withdrawing it would email both people a decline.
  * The appointment has to be at least 24 hours away.
  *
  * @param {Object} tx Sharetribe transaction
@@ -266,9 +267,8 @@ const buyerCanCancelService = (tx, booking, now = Date.now()) => {
   const processName = (tx?.attributes?.processName || '').split('/')[0];
   if (processName !== BOOKING_PROCESS) return false;
   const last = tx?.attributes?.lastTransition || '';
-  const waiting = /confirm-payment/i.test(last) && !/accept/i.test(last);
   const confirmed = /accept/i.test(last) && !/complete|review/i.test(last);
-  if (!waiting && !confirmed) return false;
+  if (!confirmed) return false;
   const startMs = booking?.attributes?.start ? new Date(booking.attributes.start).getTime() : NaN;
   return Number.isFinite(startMs) && startMs - now >= BUYER_CANCEL_LEAD_MS;
 };

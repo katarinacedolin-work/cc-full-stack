@@ -735,9 +735,8 @@ const BUYER_CANCEL_REASON_MAX = 200;
 
 /**
  * POST /api/cc/orders/:id/cancel
- * The buyer cancels their own service booking. Allowed until 24 hours before it starts,
- * and only with a reason. A request the seller has not accepted is declined by the operator;
- * a confirmed booking is cancelled. Both refund the buyer in full.
+ * The buyer cancels their own confirmed service booking. Allowed until 24 hours before it
+ * starts, and only with a reason. The buyer is refunded in full.
  */
 exports.buyerCancel = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
@@ -754,8 +753,17 @@ exports.buyerCancel = async (req, res) => {
   if (!reason) {
     throw httpError(400, 'reason-required', 'Add a reason to cancel this booking.');
   }
+  if (reason === 'Other' && !message) {
+    throw httpError(400, 'reason-required', 'Add a short note for the reason.');
+  }
   if (reason.length > BUYER_CANCEL_REASON_MAX || message.length > OPERATOR_TEXT_MAX) {
     throw httpError(400, 'text-too-long', 'Keep the cancellation reason shorter.');
+  }
+
+  if (/cancel/i.test(tx.attributes.lastTransition || '')) {
+    const extras = await extrasFor(tx, user.id.uuid);
+    res.json({ order: toCampusOrder(tx, included, extras) });
+    return;
   }
 
   const booking = included.find(entity => entity.type === 'booking');
@@ -767,21 +775,23 @@ exports.buyerCancel = async (req, res) => {
     );
   }
 
-  const last = tx.attributes.lastTransition || '';
-  const transition = /accept/i.test(last) ? 'transition/cancel' : 'transition/operator-decline';
-
   try {
     await getIntegrationSdk().transactions.transition({
       id: tx.id,
-      transition,
+      transition: 'transition/cancel',
       params: {},
     });
   } catch (e) {
-    throw httpError(
-      e.status || 400,
-      'cancel-failed',
-      sharetribeMessage(e, 'Could not cancel that booking.')
-    );
+    // A retry after a successful cancel can race the first response. If Sharetribe already
+    // cancelled the booking, keep going and return that order.
+    const latest = await loadTransaction(sdk, req.params.id).catch(() => null);
+    if (!/cancel/i.test(latest?.tx?.attributes?.lastTransition || '')) {
+      throw httpError(
+        e.status || 400,
+        'cancel-failed',
+        sharetribeMessage(e, 'Could not cancel that booking.')
+      );
+    }
   }
 
   const cancelReason = message ? `${reason}. ${message}` : reason;
