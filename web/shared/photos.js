@@ -28,6 +28,8 @@ const CARD_PHOTO_FILES = [
   '6nineteen.jpg',
   'iconic on alvarado.jpg',
   'the rive.jpg',
+  'm@college.png',
+  'prisma.png',
 ];
 
 function cardPhotoKey(title) {

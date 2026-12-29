@@ -36,7 +36,7 @@ function sellerHubLocked() {
 }
 
 function sellerLockedView() {
-  return `<div class="seller-page"><div class="empty-state seller-locked-state"><div class="empty-shape">${icon("store", 26)}</div><h1>Create a store to open Seller Hub.</h1><p class="muted">Verified SDSU students can sell here. Your store unlocks listings, orders and payouts.</p><div class="access-locked-actions"><button type="button" class="primary-button" data-action="create-store">Create your store ${icon("arrow")}</button><button type="button" class="ghost-button" data-action="switch-mode">Browse as a buyer</button></div><button type="button" class="text-button" data-action="open-help" style="margin-top:12px">Get help</button></div></div>`;
+  return `<div class="seller-page"><div class="empty-state seller-locked-state"><div class="empty-shape">${icon("store", 26)}</div><h1>Apply to sell to open Seller Hub.</h1><p class="muted">Selling on Campus Connect starts with an application. Approved sellers get a store, listings, orders and payouts.</p><div class="access-locked-actions">${sellerApplyLink("Apply to sell", "primary-button")}<button type="button" class="ghost-button" data-action="switch-mode">Browse as a buyer</button></div><button type="button" class="text-button" data-action="open-help" style="margin-top:12px">Get help</button></div></div>`;
 }
 
 function render() {
@@ -248,7 +248,7 @@ document.addEventListener("click", (event) => {
   if (!isSignedIn() && target.dataset.action && !SIGNED_OUT_ACTIONS.includes(target.dataset.action)) return;
   if (
     sellerHubLocked() &&
-    !["open-help", "close-modal", "switch-mode", "sign-out", "confirm-sign-out", "create-store", "start-selling"].includes(
+    !["open-help", "close-modal", "switch-mode", "sign-out", "confirm-sign-out", "start-selling"].includes(
       target.dataset.action
     )
   ) {
@@ -340,7 +340,7 @@ async function start() {
       document.dispatchEvent(new CustomEvent("app:ready"));
       return;
     }
-    document.querySelector("#app-main").innerHTML = `<div class="empty-state"><div class="empty-shape">⌁</div><h3>Campus Connect could not load.</h3><p class="muted">${escapeHtml(error.message)}</p><button class="primary-button" data-action="reload">Try again</button></div>`;
+    document.querySelector("#app-main").innerHTML = `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Campus Connect could not load.</h3><p class="muted">${escapeHtml(error.message)}</p><button class="primary-button" data-action="reload">Try again</button></div>`;
     return;
   }
   render();

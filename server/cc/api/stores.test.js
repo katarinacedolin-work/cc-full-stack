@@ -154,10 +154,10 @@ describe('stores.upsert', () => {
     });
   });
 
-  it('refuses a new store with no name and does not write the profile', async () => {
+  it('refuses to create a store and does not write the profile', async () => {
     await expect(
-      stores.upsert({ params: { id: 'new-store' }, body: { announcement: 'Hello' } }, mockRes())
-    ).rejects.toMatchObject({ status: 400, code: 'store-name-required' });
+      stores.upsert({ params: { id: 'new-store' }, body: { name: 'New shop' } }, mockRes())
+    ).rejects.toMatchObject({ status: 403, code: 'store-create-closed' });
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
@@ -201,33 +201,17 @@ describe('stores.upsert', () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
-  it('creates a store and leaves the rest of publicData in place', async () => {
-    const res = mockRes();
-
-    await stores.upsert(
-      {
-        params: { id: 'studio' },
-        body: { name: ' Studio ', handle: '@studio', sales: 500, rating: '5.0', reviews: 40 },
-      },
-      res
-    );
-
-    expect(updateProfile).toHaveBeenCalledWith({
-      publicData: {
-        campus: 'SDSU',
-        stores: [
-          savedStore,
-          expect.objectContaining({
-            id: 'studio',
-            name: 'Studio',
-            handle: '@studio',
-            sales: 0,
-            rating: 'New',
-            reviews: 0,
-          }),
-        ],
-      },
-    });
+  it('refuses a second store on a profile that already has one', async () => {
+    await expect(
+      stores.upsert(
+        {
+          params: { id: 'studio' },
+          body: { name: ' Studio ', handle: '@studio', sales: 500, rating: '5.0', reviews: 40 },
+        },
+        mockRes()
+      )
+    ).rejects.toMatchObject({ status: 403, code: 'store-create-closed' });
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('keeps stored trust metrics when the client sends its own, but never shows them', async () => {
@@ -256,19 +240,17 @@ describe('stores.upsert', () => {
     });
   });
 
-  it('starts a new store at zero when the body includes sales, rating, and reviews', async () => {
-    await stores.upsert(
-      {
-        params: { id: 'studio' },
-        body: { name: 'Studio', sales: 9999, rating: '5.0', reviews: 500 },
-      },
-      mockRes()
-    );
-
-    const created = updateProfile.mock.calls[0][0].publicData.stores.find(
-      store => store.id === 'studio'
-    );
-    expect(created).toMatchObject({ sales: 0, rating: 'New', reviews: 0 });
+  it('refuses to create a store even when the body includes sales, rating, and reviews', async () => {
+    await expect(
+      stores.upsert(
+        {
+          params: { id: 'studio' },
+          body: { name: 'Studio', sales: 9999, rating: '5.0', reviews: 500 },
+        },
+        mockRes()
+      )
+    ).rejects.toMatchObject({ status: 403, code: 'store-create-closed' });
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('asks for sign-in when nobody is signed in', async () => {
