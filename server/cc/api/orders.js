@@ -22,6 +22,11 @@ const {
   BOOKING_PROCESS,
   PURCHASE_PROCESS,
 } = require('../orders/mapOrder');
+const { eventProblem } = require('../tickets/rules');
+const { issueFor } = require('../tickets/complete');
+const ticketStore = require('../tickets/store');
+
+const TICKET_PROCESS = 'cc-ticket';
 
 const { UUID } = types;
 
@@ -78,6 +83,31 @@ const getFlagsOrNone = transactionId =>
     log.error(e, 'cc-order-flags-failed');
     return {};
   });
+
+const isTicketOrder = tx => (tx.attributes?.processName || '').split('/')[0] === TICKET_PROCESS;
+
+// What the pages may know about an order's ticket. Only the buyer gets the code.
+const ticketView = (row, tx, userId) => {
+  if (!row) return null;
+  const isBuyer = tx.relationships?.customer?.data?.id?.uuid === userId;
+  return { status: row.status, usedAt: row.used_at, ...(isBuyer ? { code: row.code } : {}) };
+};
+
+const ticketsFor = async transactions => {
+  const ids = transactions.filter(isTicketOrder).map(tx => tx.id.uuid);
+  try {
+    return await ticketStore.findByTransactions(ids);
+  } catch (e) {
+    log.error(e, 'cc-order-tickets-failed');
+    return new Map();
+  }
+};
+
+// Everything about one order that lives in Postgres rather than in Sharetribe.
+const extrasFor = async (tx, userId) => {
+  const [flags, tickets] = await Promise.all([getFlagsOrNone(tx.id.uuid), ticketsFor([tx])]);
+  return { ...flags, ticket: ticketView(tickets.get(tx.id.uuid), tx, userId) };
+};
 
 const setReadyFlag = async (transactionId, ready) => {
   await db.query(
@@ -145,8 +175,16 @@ exports.list = async (req, res) => {
   });
   const included = response.data.included || [];
   const transactions = response.data.data.filter(tx => isListedOrder(tx, role));
-  const flags = await getFlagsFor(transactions.map(tx => tx.id.uuid));
-  const orders = transactions.map(tx => toCampusOrder(tx, included, flags.get(tx.id.uuid)));
+  const [flags, tickets] = await Promise.all([
+    getFlagsFor(transactions.map(tx => tx.id.uuid)),
+    ticketsFor(transactions),
+  ]);
+  const orders = transactions.map(tx =>
+    toCampusOrder(tx, included, {
+      ...flags.get(tx.id.uuid),
+      ticket: ticketView(tickets.get(tx.id.uuid), tx, user.id.uuid),
+    })
+  );
   orders.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   res.json({ orders });
 };
@@ -161,8 +199,8 @@ exports.show = async (req, res) => {
   try {
     const { tx, included } = await loadTransaction(sdk, req.params.id);
     assertParticipant(tx, user.id.uuid, 'either');
-    const flags = await getFlagsOrNone(tx.id.uuid);
-    const order = toCampusOrder(tx, included, flags);
+    const extras = await extrasFor(tx, user.id.uuid);
+    const order = toCampusOrder(tx, included, extras);
     const isBuyer = tx.relationships?.customer?.data?.id?.uuid === user.id.uuid;
     if (isBuyer && order.status === 'pending-payment') {
       res.json({ order, clientSecret: stripeClientSecret(tx) });
@@ -201,6 +239,18 @@ exports.create = async (req, res) => {
   if (kind === 'service' && !(date && time)) {
     throw httpError(400, 'slot-required', 'Pick a time first.');
   }
+  if (kind === 'ticket') {
+    const problem = eventProblem(listing.attributes.publicData);
+    if (problem) {
+      throw httpError(
+        400,
+        'tickets-not-on-sale',
+        problem.code === 'event-started'
+          ? 'Ticket sales for this event have ended.'
+          : 'Tickets for this event are not on sale right now.'
+      );
+    }
+  }
 
   const orderData = { currency };
   const params = {
@@ -217,7 +267,9 @@ exports.create = async (req, res) => {
       start.getTime() + durationMinutes(listing.attributes.publicData) * 60 * 1000
     );
   } else {
-    params.stockReservationQuantity = Math.max(1, Math.floor(Number(quantity)) || 1);
+    // A ticket order is for one ticket, so each ticket has its own code.
+    params.stockReservationQuantity =
+      kind === 'ticket' ? 1 : Math.max(1, Math.floor(Number(quantity)) || 1);
     orderData.stockReservationQuantity = params.stockReservationQuantity;
   }
 
@@ -286,8 +338,23 @@ exports.confirmPayment = async (req, res) => {
       },
       TX_INCLUDE
     );
+    const confirmed = response.data.data;
+    const included = response.data.included || [];
+
+    let ticket = null;
+    if (isTicketOrder(confirmed)) {
+      try {
+        ticket = await issueFor(confirmed, included);
+      } catch (issueError) {
+        // The buyer has paid. The worker issues the ticket from Sharetribe's event feed.
+        log.error(issueError, 'cc-ticket-issue-failed', { transactionId: confirmed.id.uuid });
+      }
+    }
+
     res.json({
-      order: toCampusOrder(response.data.data, response.data.included || []),
+      order: toCampusOrder(confirmed, included, {
+        ticket: ticketView(ticket, confirmed, user.id.uuid),
+      }),
     });
   } catch (e) {
     throw httpError(
@@ -437,8 +504,8 @@ exports.action = async (req, res) => {
       // actually succeeded so the flag never gets ahead of the transaction state.
       await setReadyFlag(tx.id.uuid, true).catch(e => log.error(e, 'cc-order-flags-failed'));
     }
-    const flags = await getFlagsOrNone(tx.id.uuid);
-    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], flags) });
+    const extras = await extrasFor(response.data.data, user.id.uuid);
+    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], extras) });
   } catch (e) {
     throw httpError(
       e.status || 400,
@@ -516,7 +583,11 @@ const operatorTransitionFor = (tx, booking, processName, action) => {
 
   if (action === 'complete') {
     // Completing releases the payout, so it only makes sense for an accepted booking whose
-    // session has already ended. Purchases are completed by the buyer confirming receipt.
+    // session has already ended. Tickets are completed by scanning them at the door and
+    // purchases by the buyer confirming receipt.
+    if (processName === TICKET_PROCESS) {
+      throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
+    }
     if (processName !== BOOKING_PROCESS) {
       throw httpError(
         400,
@@ -543,11 +614,32 @@ const operatorTransitionFor = (tx, booking, processName, action) => {
   const cancellable =
     processName === BOOKING_PROCESS
       ? last === 'transition/accept'
-      : processName === PURCHASE_PROCESS && last === 'transition/confirm-payment';
+      : (processName === PURCHASE_PROCESS || processName === TICKET_PROCESS) &&
+        last === 'transition/confirm-payment';
   if (!cancellable) {
     throw httpError(409, 'wrong-order-state', 'This order can no longer be cancelled.');
   }
   return 'transition/cancel';
+};
+
+/**
+ * After a failed cancel, checks with Sharetribe whether the order was cancelled anyway (a
+ * timeout after the refund went through, or an order already cancelled in Console). Only an
+ * order that is confirmed not cancelled may get its ticket back. When Sharetribe can't be
+ * reached the ticket stays void: the seller can retry the cancel, and a refunded buyer is never
+ * left holding a working code.
+ *
+ * @param {UUID} id Transaction id
+ * @returns {Promise<boolean>} true when the order is still not cancelled
+ */
+const refundDidNotHappen = async id => {
+  try {
+    const response = await getIntegrationSdk().transactions.show({ id });
+    return !/cancel/.test(response.data.data.attributes?.lastTransition || '');
+  } catch (e) {
+    log.error(e, 'ticket-restore-check-failed', { transactionId: id.uuid });
+    return false;
+  }
 };
 
 /**
@@ -562,8 +654,12 @@ exports.operatorAction = async (req, res) => {
 
   const processName = (tx.attributes.processName || '').split('/')[0];
   const action = req.params.action;
+  const isTicket = processName === TICKET_PROCESS;
   if (action !== 'cancel' && action !== 'complete') {
     throw httpError(400, 'unknown-action', 'That operator action is not supported.');
+  }
+  if (action === 'complete' && isTicket) {
+    throw httpError(400, 'scan-to-complete', 'A ticket is completed by scanning it at the door.');
   }
   const booking = included.find(entity => entity.type === 'booking');
   const transition = operatorTransitionFor(tx, booking, processName, action);
@@ -574,6 +670,20 @@ exports.operatorAction = async (req, res) => {
   const message = String(req.body?.message || '')
     .trim()
     .slice(0, OPERATOR_TEXT_MAX);
+
+  // The code stops working before the refund starts, so a cancelled ticket can't be scanned
+  // in between.
+  let voided = null;
+  if (isTicket) {
+    voided = await ticketStore.voidUnused(tx.id.uuid);
+    if (voided === 'used') {
+      throw httpError(
+        409,
+        'ticket-used',
+        'This ticket was already scanned at the door, so it can no longer be refunded here.'
+      );
+    }
+  }
 
   try {
     const integrationSdk = getIntegrationSdk();
@@ -586,6 +696,12 @@ exports.operatorAction = async (req, res) => {
       params: {},
     });
   } catch (e) {
+    // A 4xx means Sharetribe answered and refused. A timeout, a 5xx, or a 409 (another cancel
+    // won the race) may mean the refund went through, so those never restore the ticket.
+    const refused = e.status >= 400 && e.status < 500 && e.status !== 409;
+    if (voided === 'voided' && refused && (await refundDidNotHappen(tx.id))) {
+      await ticketStore.restore(tx.id.uuid);
+    }
     throw httpError(
       e.status || 400,
       'operator-action-failed',
@@ -608,8 +724,8 @@ exports.operatorAction = async (req, res) => {
   }
 
   const refreshed = await loadTransaction(sdk, req.params.id);
-  const flags = await getFlagsOrNone(req.params.id);
-  res.json({ order: toCampusOrder(refreshed.tx, refreshed.included, flags) });
+  const extras = await extrasFor(refreshed.tx, user.id.uuid);
+  res.json({ order: toCampusOrder(refreshed.tx, refreshed.included, extras) });
 };
 
 /**
@@ -639,7 +755,8 @@ exports.lineItems = async (req, res) => {
       start.getTime() + durationMinutes(listing.attributes.publicData) * 60 * 1000
     );
   } else {
-    orderData.stockReservationQuantity = Math.max(1, Math.floor(Number(quantity)) || 1);
+    orderData.stockReservationQuantity =
+      kind === 'ticket' ? 1 : Math.max(1, Math.floor(Number(quantity)) || 1);
   }
 
   // The helper adds each line's total, which Sharetribe otherwise only adds once the order exists.

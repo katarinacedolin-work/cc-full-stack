@@ -16,7 +16,25 @@ const {
 } = require('../listings/mapListing');
 const { availabilityFor, BOOKING_WINDOW_DAYS } = require('../listings/slots');
 
+const { parseSlot } = require('../time');
+const { eventProblem } = require('../tickets/rules');
+
 const { UUID } = types;
+
+/**
+ * The event form sends the campus date and clock as eventDate and eventTime. Listings keep one
+ * moment instead, eventStartsAt.
+ */
+const withEventStart = fields => {
+  if (!fields.eventDate && !fields.eventTime) return fields;
+  const start = parseSlot(fields.eventDate, fields.eventTime);
+  return { ...fields, eventStartsAt: start ? start.toISOString() : null };
+};
+
+const assertSellableEvent = publicData => {
+  const problem = publicData.kind === 'ticket' ? eventProblem(publicData) : null;
+  if (problem) throw httpError(400, problem.code, problem.message);
+};
 
 const LISTING_INCLUDE = {
   expand: true,
@@ -179,8 +197,8 @@ exports.list = async (req, res) => {
 
   const included = response.data.included || [];
   // Sellers also see paused listings (closed on Sharetribe) and drafts. Buyers only get
-  // published listings. A delete closes the listing and flags it, so it is left out here
-  // instead of coming back as paused.
+  // published listings. A published listing can't be deleted in Sharetribe, so a delete closes
+  // it and flags it as removed. Those are left out here instead of coming back as paused.
   let listings = response.data.data
     .filter(listing => !isRemovedListing(listing))
     .map(listing => toCampusListing(listing, included));
@@ -325,7 +343,7 @@ exports.availability = async (req, res) => {
  */
 exports.create = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
-  const fields = req.body || {};
+  const fields = withEventStart(req.body || {});
   if (!String(fields.title || '').trim() || !String(fields.description || '').trim()) {
     throw httpError(400, 'listing-incomplete', 'Add a title and a description.');
   }
@@ -345,6 +363,7 @@ exports.create = async (req, res) => {
   if (kind === 'service') {
     attrs.availabilityPlan = openAvailabilityPlan();
   }
+  assertSellableEvent(attrs.publicData);
 
   try {
     const created = await sdk.ownListings.createDraft({
@@ -379,7 +398,7 @@ exports.create = async (req, res) => {
  */
 exports.update = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
-  const fields = req.body || {};
+  const fields = withEventStart(req.body || {});
   const id = asUuid(req.params.id);
   const imageIds = Array.isArray(fields.imageIds)
     ? fields.imageIds.map(imageId => new UUID(imageId))
@@ -406,6 +425,14 @@ exports.update = async (req, res) => {
       : null;
   const attrs = toSharetribeAttrs({ ...before, ...fields, storeId }, { ownedStoreIds });
   const kind = attrs.publicData.kind;
+  // Pausing or closing an event that is over must still work, so only check a changed event.
+  const eventChanged = ['eventStartsAt', 'venue', 'hostConfirmed'].some(
+    key => attrs.publicData[key] !== (current.listing.attributes.publicData || {})[key]
+  );
+  const goingLive = fields.status === 'active' && before.status !== 'active';
+  if (eventChanged || goingLive) {
+    assertSellableEvent(attrs.publicData);
+  }
 
   const update = { id };
   if ('title' in fields) update.title = attrs.title;
@@ -419,21 +446,24 @@ exports.update = async (req, res) => {
   if (imageIds) update.images = imageIds;
 
   try {
-    // open only reopens a closed listing. Seller Hub publishes a draft by setting
-    // status to active, and that transition is publishDraft. Pause closes a published
-    // listing. Closing one that is already closed is not a valid transition. A draft is not
-    // visible to buyers, so pausing it needs no transition. Never publish it to close it,
-    // because a failed close would leave the listing live.
+    // Seller Hub publishes a draft by setting status to active. That is publishDraft, and it
+    // runs after the update so the saved fields are the ones that get checked. Only a closed
+    // listing is reopened, and only a published one is closed. Never publish a draft in order
+    // to close it, because a failed close would leave the listing live.
     const state = current.listing.attributes.state;
-    const wantsPause = fields.status === 'paused' || fields.status === 'closed';
-    if (fields.status === 'active' && state === 'draft') {
-      await sdk.ownListings.publishDraft({ id });
-    } else if (fields.status === 'active' && state === 'closed') {
+    const isDraft = state === 'draft';
+    // Sharetribe can't turn a published listing back into a draft, so that pauses it too.
+    // A draft is not visible to buyers, so pausing it needs no transition.
+    const wantsPause = ['closed', 'paused', 'draft'].includes(fields.status);
+    if (fields.status === 'active' && state === 'closed') {
       await sdk.ownListings.open({ id });
     } else if (wantsPause && state === 'published') {
       await sdk.ownListings.close({ id });
     }
     await sdk.ownListings.update(update);
+    if (fields.status === 'active' && isDraft) {
+      await sdk.ownListings.publishDraft({ id });
+    }
 
     const wantsStock = 'quantityAvailable' in fields || 'quantity' in fields;
     if (usesStock(kind) && wantsStock) {
@@ -521,8 +551,8 @@ exports.remove = async (req, res) => {
     if (state === 'draft' || state === 'pendingApproval') {
       await sdk.ownListings.discardDraft({ id });
     } else {
-      // Published listings can only be closed. Flag the close as a delete so the
-      // seller list does not show it as paused.
+      // A published listing can't be deleted in Sharetribe. It is closed and flagged as removed,
+      // so the seller list does not show it as paused.
       if (state !== 'closed') {
         await sdk.ownListings.close({ id });
       }
