@@ -15,7 +15,12 @@ const mockRes = () => ({
 
 const user = {
   id: { uuid: 'user-1' },
-  attributes: { state: 'active', email: 'maya@sdsu.edu', emailVerified: true },
+  attributes: {
+    state: 'active',
+    email: 'maya@sdsu.edu',
+    emailVerified: true,
+    profile: { publicData: { stores: [{ id: 'my-store', name: 'Mine' }] } },
+  },
   relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' }, type: 'stripeAccount' } } },
 };
 const stripeIncluded = [

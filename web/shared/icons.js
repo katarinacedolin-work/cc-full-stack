@@ -1,6 +1,7 @@
 /** Lucide-style SVG icons (stroke 2, 24×24 viewBox). */
 const ICON_DEFS = {
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
+  "search-sad": '<circle cx="10.5" cy="10.5" r="6.4" fill="#fff"/><path d="m20.2 20.2-4.1-4.1"/><path d="M8.3 9.1h.01"/><path d="M12.7 9.1h.01"/><path d="M8.3 13.1c.7-.8 1.5-1.15 2.2-1.15s1.5.35 2.2 1.15"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   calendar: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>',

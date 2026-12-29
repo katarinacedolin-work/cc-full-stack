@@ -226,25 +226,10 @@ const applyStoreChanges = (current, body) => {
   return next;
 };
 
-const blankStore = id => ({
-  id,
-  name: '',
-  handle: id,
-  tagline: '',
-  emoji: '✦',
-  accent: 'cobalt',
-  announcement: '',
-  about: '',
-  policies: {},
-  collections: [],
-  sales: 0,
-  rating: 'New',
-  reviews: 0,
-});
-
 /**
  * PUT /api/cc/stores/:id
- * Creates or updates one store on the signed-in seller's profile.
+ * Updates one store already on the signed-in seller's profile.
+ * Regular students cannot create a store; selling starts with an application.
  * Body fields are optional on an existing store, so an announcement can be posted on its own.
  */
 exports.upsert = async (req, res) => {
@@ -254,14 +239,16 @@ exports.upsert = async (req, res) => {
   const id = req.params.id;
   const existing = storesOf(user);
   const current = existing.find(store => store.id === id);
-  if (!current && !text(body.name)) {
-    throw httpError(400, 'store-name-required', 'Give the store a name.');
+  if (!current) {
+    throw httpError(
+      403,
+      'store-create-closed',
+      'Stores are set up after a seller application is approved.'
+    );
   }
 
-  const next = applyStoreChanges(current || blankStore(id), body);
-  const stores = current
-    ? existing.map(store => (store.id === id ? next : store))
-    : [...existing, next];
+  const next = applyStoreChanges(current, body);
+  const stores = existing.map(store => (store.id === id ? next : store));
 
   await sdk.currentUser.updateProfile({
     publicData: {

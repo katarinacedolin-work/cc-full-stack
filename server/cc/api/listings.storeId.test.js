@@ -86,6 +86,27 @@ describe('listing store ownership', () => {
     getSdk.mockReset();
   });
 
+  it('refuses a create when the student has no store yet', async () => {
+    getSdk.mockReturnValue({
+      currentUser: {
+        show: jest.fn().mockResolvedValue({
+          data: {
+            data: {
+              ...user,
+              attributes: { ...user.attributes, profile: { publicData: {} } },
+            },
+            included: stripeIncluded,
+          },
+        }),
+      },
+      ownListings: { createDraft: jest.fn() },
+    });
+    await expect(listings.create({ body: serviceFields() }, mockRes())).rejects.toMatchObject({
+      status: 403,
+      code: 'store-required',
+    });
+  });
+
   it('rejects a create that names a store the seller does not own', async () => {
     const { createDraft } = sdkFor(ownListing(null));
     await expect(

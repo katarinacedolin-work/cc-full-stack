@@ -423,6 +423,9 @@ exports.availability = async (req, res) => {
 exports.create = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('listingCreate', user.id.uuid);
+  if (!storeIdsOf(user).length) {
+    throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
+  }
   const fields = withEventStart(req.body || {});
   assertTitle(fields.title);
   assertDescription(fields.description);
@@ -593,6 +596,9 @@ exports.update = async (req, res) => {
 exports.duplicate = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('listingDuplicate', user.id.uuid);
+  if (!storeIdsOf(user).length) {
+    throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
+  }
   const response = await sdk.ownListings.show({
     id: asUuid(req.params.id),
     ...LISTING_INCLUDE,
