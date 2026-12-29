@@ -19,7 +19,7 @@ function listingCertificationLabel(listing) {
 
 /** Shown in place of a page whose listing, order, store or profile no longer exists. */
 function missingView(what) {
-  return `<div class="empty-state"><div class="empty-shape">⌁</div><h3>That ${what} is no longer here.</h3><p class="muted">It may have been removed since you last saw it.</p><button class="primary-button" data-action="go-home">Back to the start ${icon("arrow")}</button></div>`;
+  return `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>That ${what} is no longer here.</h3><p class="muted">It may have been removed since you last saw it.</p><button class="primary-button" data-action="go-home">Back to the start ${icon("arrow")}</button></div>`;
 }
 
 function listingProductMetaLine(listing) {
@@ -146,91 +146,98 @@ function categoryChips(kind = "all") {
 
 /* ---------- Home ---------- */
 
-/** Pacific calendar stamp for the home schedule hero. */
-function campusScheduleStamp() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles",
-    weekday: "long",
-    month: "long",
-    day: "2-digit",
-  }).formatToParts(now);
-  const value = (type) => parts.find((part) => part.type === type)?.value || "";
-  return {
-    day: value("day"),
-    weekday: value("weekday"),
-    month: value("month"),
-  };
+/** Compact price for home cards: "$45" instead of "$45.00". */
+function homePriceLabel(listing) {
+  if (listing.kind === "ticket") return ticketPriceLabel(listing.price);
+  const amount = Number(listing.price);
+  if (!amount) return "Free";
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
 }
 
-/** Today's campus schedule rows shown in the home hero. */
-function campusScheduleEvents() {
-  const tickets = allListings().filter((listing) => listing.kind === "ticket");
-  const matchTicket = (title) => tickets.find((listing) => listing.title.toLowerCase() === title.toLowerCase());
+function homeListingMeta(listing) {
+  const kind = listing.category || (listing.kind === "product" ? "Product" : "Service");
+  return `${kind} · ${homePriceLabel(listing)}`;
+}
+
+/** Campus events for the Today at SDSU card. Live tickets come first; sample rows fill an empty board. */
+function campusTodayEvents() {
+  const tickets = allListings().filter((listing) => listing.kind === "ticket").slice(0, 2);
+  if (tickets.length) {
+    return tickets.map((listing, index) => ({
+      listingId: listing.id,
+      when: listing.time || listing.availability || listing.date || "Today",
+      title: listing.title,
+      place: listing.location || listing.meeting || "",
+      tone: index === 0 ? "now" : "later",
+    }));
+  }
   return [
-    { when: "Now 4:00 PM", title: "Slow Hours live", meta: "Student Union, free", accent: "cobalt", live: true },
-    { when: "6:30 PM", title: "Open studio night", meta: "Art building, drop in", accent: "coral" },
-    { when: "8:00 PM", title: "Comedy night", meta: "Open Air stage, $12", accent: "lilac" },
-    { when: "Tonight", title: "SDSU Safe Ride", meta: "Free rides across campus", accent: "mint" },
-  ].map((event) => {
-    const listing = matchTicket(event.title);
-    const price = listing ? ticketPriceLabel(listing.price).toLowerCase() : "";
-    const place = listing?.location || listing?.meeting || "";
-    return {
-      ...event,
-      listingId: listing?.id || "",
-      when: event.live ? event.when : listing?.time || event.when,
-      meta: listing && place ? `${place}${price ? `, ${price}` : ""}` : event.meta,
-    };
-  });
+    { listingId: "", when: "8 PM – 2 AM", title: "Edikted Pop Up", place: "Montezuma Hall", tone: "now" },
+    { listingId: "", when: "5 PM – 9 PM", title: "Delta Gamma Fundraiser", place: "Love Library Plaza", tone: "later" },
+  ];
 }
 
-function campusScheduleRow(event) {
+function todayEventRow(event) {
   const attrs = event.listingId
     ? `data-action="open-listing" data-id="${escapeHtml(event.listingId)}"`
     : `data-view="tickets"`;
-  return `<button type="button" class="campus-schedule-row${event.live ? " is-live" : ""}" ${attrs}>
-    <span class="campus-schedule-when"><span class="campus-schedule-dot ${escapeHtml(event.accent)}" aria-hidden="true"></span>${escapeHtml(event.when)}</span>
-    <span class="campus-schedule-title">${escapeHtml(event.title)}</span>
-    <span class="campus-schedule-meta">${escapeHtml(event.meta)}</span>
+  return `<button type="button" class="today-event" ${attrs}>
+    <span class="today-event-when"><span class="today-dot ${escapeHtml(event.tone)}" aria-hidden="true"></span>${escapeHtml(event.when)}</span>
+    <span class="today-event-title">${escapeHtml(event.title)}</span>
+    ${event.place ? `<span class="today-event-place">${escapeHtml(event.place)}</span>` : ""}
   </button>`;
 }
 
-function homeView() {
-  const shelf = allListings().filter((listing) => !listing.storeOnly);
-  const popular = shelf.filter((listing) => listing.kind !== "ticket").sort((a, b) => b.reviews + b.completed - (a.reviews + a.completed)).slice(0, 8);
-  const booked = [...new Set(placedOrders().map((order) => order.listingId))].map(getListing).filter(Boolean);
-  const bookAgain = [...booked, ...shelf.filter((listing) => listing.kind === "service" && !booked.includes(listing))].slice(0, 8);
-  const featuredStores = [...data.stores].sort((a, b) => (b.followers || 0) - (a.followers || 0)).slice(0, 8);
-  const shown = new Set([...popular, ...bookAgain]);
-  const recommended = [...shelf.filter((listing) => !shown.has(listing)), ...shelf.filter((listing) => shown.has(listing))].slice(0, 9);
-  const stamp = campusScheduleStamp();
-  return `<section class="hero campus-schedule-hero" aria-label="What's happening on campus today">
-    <div class="campus-schedule-head">
-      <div class="campus-schedule-date">
-        <span class="campus-schedule-day">${escapeHtml(stamp.day)}</span>
-        <span class="campus-schedule-stamp">
-          <span class="campus-schedule-weekday"><span class="campus-schedule-weekday-name">${escapeHtml(stamp.weekday)}</span>, <span class="campus-schedule-month">${escapeHtml(stamp.month)}</span></span>
-          <span class="campus-schedule-zone">San Diego State University</span>
-        </span>
-      </div>
-      <h1>What's happening on campus today</h1>
+function todayAtSdsuCard() {
+  return `<section class="today-card" aria-label="What's happening on campus today">
+    <div class="today-card-copy">
+      <div class="today-kicker">Today at SDSU</div>
+      <div class="today-events">${campusTodayEvents().map(todayEventRow).join("")}</div>
     </div>
-    <div class="campus-schedule-list">${campusScheduleEvents().map(campusScheduleRow).join("")}</div>
-  </section>
+    <img class="today-card-photo" src="photos/sdsu-today.png" alt="" />
+  </section>`;
+}
 
-  <section class="section split-banner">
-    <div class="mode-card book"><div class="eyebrow">Services</div><h3>Make time for the thing.</h3><p>Browse services provided by other students at SDSU.</p><button class="primary-button" data-view="book">Explore services ${icon("arrow")}</button></div>
-    <div class="mode-card shop"><div class="eyebrow">Products</div><h3>Made on campus.</h3><p>Browse products made by other students at SDSU.</p><button class="secondary-button" data-view="shop">Browse products ${icon("arrow")}</button></div>
-  </section>
+function homePopularCard(listing) {
+  return `<article class="home-popular-card">
+    <button type="button" class="home-popular-button" data-action="open-listing" data-id="${listing.id}">
+      ${framedMedia("div", `home-popular-visual ${accentClass(listing.accent)}`, listing.title, `<span class="visual-figure" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`)}
+      <div class="home-popular-title">${escapeHtml(listing.title)}</div>
+      <div class="home-popular-meta">${escapeHtml(homeListingMeta(listing))}</div>
+      <div class="home-popular-rating">${icon("star", 13)} ${escapeHtml(listing.rating)} <span class="muted">(${escapeHtml(listing.reviews)})</span></div>
+    </button>
+  </article>`;
+}
 
-  ${listingScrollSection("Popular on campus", popular, { view: "search", label: "See all" })}
-  ${storeScrollSection("Campus stores", featuredStores, { view: "stores", label: "All stores" })}
-  ${listingScrollSection("Book again", bookAgain, { view: "you", label: "View bookings" })}
+function homeRecommendedRow(listing) {
+  return `<article class="home-recommended-row">
+    <button type="button" class="home-recommended-button" data-action="open-listing" data-id="${listing.id}">
+      ${framedMedia("div", `home-recommended-thumb ${accentClass(listing.accent)}`, listing.title, `<span class="visual-figure" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`)}
+      <span class="home-recommended-copy">
+        <span class="home-recommended-title">${escapeHtml(listing.title)}</span>
+        <span class="home-recommended-meta">${escapeHtml(homeListingMeta(listing))}</span>
+        <span class="home-recommended-rating">${icon("star", 13)} ${escapeHtml(listing.rating)} <span class="muted">(${escapeHtml(listing.reviews)})</span></span>
+      </span>
+    </button>
+  </article>`;
+}
 
-  <section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Recommended</h2><button class="text-button" data-view="search">Browse more ${icon("arrow")}</button></div><div class="listing-grid listing-grid-recommended">${recommended.map(listingCard).join("")}</div></section>
-
-  <section class="section sell-hero"><div class="eyebrow">Apply to sell</div><h2>Join campus sellers and start earning.</h2><button class="primary-button" data-action="start-selling">Apply to sell ${icon("arrow")}</button></section>`;
+function homeView() {
+  const shelf = allListings().filter((listing) => !listing.storeOnly && listing.kind !== "ticket");
+  const popular = [...shelf].sort((a, b) => b.reviews + b.completed - (a.reviews + a.completed)).slice(0, 4);
+  const shown = new Set(popular);
+  const recommended = [...shelf.filter((listing) => !shown.has(listing)), ...popular].slice(0, 6);
+  return `<div class="home-page">
+    ${todayAtSdsuCard()}
+    <section class="section section-home-shelf home-section">
+      <div class="section-header section-header-shelf"><h2>Popular on campus</h2><button class="text-button" data-view="search">See all ${icon("arrow")}</button></div>
+      ${popular.length ? `<div class="home-popular-grid">${popular.map(homePopularCard).join("")}</div>` : `<p class="muted">Nothing popular is listed yet.</p>`}
+    </section>
+    <section class="section section-home-shelf home-section">
+      <div class="section-header section-header-shelf"><h2>Recommended for you</h2></div>
+      ${recommended.length ? `<div class="home-recommended-list">${recommended.map(homeRecommendedRow).join("")}</div>` : `<p class="muted">Nothing is listed yet.</p>`}
+    </section>
+  </div>`;
 }
 
 /* ---------- Book, Shop and Search ---------- */
@@ -302,6 +309,28 @@ function browseResults(kind) {
   return order ? results.sort(order) : results;
 }
 
+/** Empty products page: either nothing listed yet, or filters hid every item. */
+function productEmptyState() {
+  const filtered = state.category !== "All" || Boolean(state.query.trim());
+  if (filtered) {
+    return `<div class="empty-state empty-state-shop">
+      <div class="empty-shape empty-shape-shop">${icon("search", 28)}</div>
+      <h3>No products match</h3>
+      <p class="muted">Try another category or clear your search to see everything listed on campus.</p>
+      <div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button></div>
+    </div>`;
+  }
+  return `<div class="empty-state empty-state-shop">
+    <div class="empty-shape empty-shape-shop">${icon("bag", 28)}</div>
+    <h3>No products available</h3>
+    <p class="muted">Nothing is listed for sale on campus right now. Check back soon, or apply to sell.</p>
+    <div class="button-row">
+      <button class="ghost-button" data-view="book">Browse services</button>
+      ${sellerApplyLink("Apply to sell", "primary-button")}
+    </div>
+  </div>`;
+}
+
 function browseView(kind) {
   const service = kind === "service";
   const product = kind === "product";
@@ -320,11 +349,13 @@ function browseView(kind) {
     ? service
       ? `<section class="section section-browse-main"><div class="listing-grid listing-grid-recommended">${results.map(listingCard).join("")}</div></section>`
       : `<div class="listing-grid">${product ? productGrid : results.map(listingCard).join("")}</div>`
-    : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>No matches yet.</h3><p class="muted">Try another category or search for something nearby.</p><div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button><button class="primary-button" data-action="start-selling">${product ? "List an item" : "List what you do"}</button></div></div>`;
+    : product
+      ? productEmptyState()
+      : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No matches yet.</h3><p class="muted">Try another category or search for something nearby.</p><div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button>${sellerApplyLink("Apply to sell", "primary-button")}</div></div>`;
   const categoryBar = `<div class="category-row"><div class="filter-bar"><button type="button" class="filter-button category-chip ${state.category === "All" ? "active" : ""}" data-action="choose-category" data-category="All"><span class="category-chip-icon cobalt" aria-hidden="true">${icon("grid", 22)}</span>All</button>${categoryChips(kind)}</div><button type="button" class="ghost-button" data-action="open-filters">${icon("plus")} Filters${state.category === "All" ? "" : " · 1"}</button></div>`;
   const body = `${product ? "" : schoolProvidedSection()}
     ${matchingStores.length ? `<div class="search-stores">${storeScrollSection("Stores", matchingStores, { action: "search-stores", query, label: "See all matching stores" })}</div>` : ""}
-    ${resultsHeader}
+    ${results.length ? resultsHeader : ""}
     ${resultsGrid}`;
   return `<div class="browse-header"><div><div class="eyebrow">${product ? "Products" : service ? "Services" : "Search"}</div><h1>${title}</h1></div></div>
     <div class="browse-filters">
@@ -664,7 +695,7 @@ function storeShopTab(store, listings) {
       </div>
     </div>
     <div class="section-header" style="margin-top: 12px"><span class="result-count">${plural(filtered.length, "listing")}${activeCollection ? ` in ${escapeHtml(activeCollection.name)}` : ""}</span>${hasFilters ? `<button class="text-button" data-action="clear-store-filters">Clear filters</button>` : ""}</div>
-    ${filtered.length ? `<div class="listing-grid">${filtered.map(listingCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>Nothing matches in this store.</h3><p class="muted">Try another collection or clear your search.</p><button class="ghost-button" data-action="clear-store-filters">Clear filters</button></div>`}`;
+    ${filtered.length ? `<div class="listing-grid">${filtered.map(listingCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Nothing matches in this store.</h3><p class="muted">Try another collection or clear your search.</p><button class="ghost-button" data-action="clear-store-filters">Clear filters</button></div>`}`;
 }
 
 function storeReviewsTab(store) {
@@ -757,7 +788,7 @@ function storesView() {
       <div class="filter-bar">${filters.map((filter) => `<button type="button" class="category-chip ${activeFilter === filter.id ? "active" : ""}" data-action="set-stores-filter" data-filter="${escapeHtml(filter.id)}"><span class="category-chip-icon ${filter.dot}" aria-hidden="true">${icon(filter.icon, 22)}</span>${escapeHtml(filter.label)}</button>`).join("")}</div>
     </div>
     <div class="section-header" style="margin-top: 12px"><span class="result-count">${plural(filtered.length, "store")} · SDSU</span></div>
-    ${filtered.length ? `<div class="store-grid">${filtered.map(storeCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>No stores match yet.</h3><p class="muted">Try another filter or search for something else.</p><button class="ghost-button" data-action="clear-stores-filters">Clear filters</button></div>`}`;
+    ${filtered.length ? `<div class="store-grid">${filtered.map(storeCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No stores match yet.</h3><p class="muted">Try another filter or search for something else.</p><button class="ghost-button" data-action="clear-stores-filters">Clear filters</button></div>`}`;
 }
 
 /* ---------- Job Board and Housing ---------- */
@@ -845,7 +876,7 @@ function campusJobCard(job) {
 
 function campusJobSection(jobs = data.campusJobs, title = "SDSU jobs") {
   if (!jobs.length) return "";
-  return `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${escapeHtml(title)}</h2></div><div class="job-list">${jobs.map(campusJobCard).join("")}</div></section>`;
+  return `<section class="section section-home-shelf" id="sdsu-jobs"><div class="section-header section-header-shelf"><h2>${escapeHtml(title)}</h2></div><div class="job-list">${jobs.map(campusJobCard).join("")}</div></section>`;
 }
 
 function campusJobDetail(job) {
@@ -875,13 +906,16 @@ function jobBoardView() {
   const jobs = data.jobs.filter((job) => matchesSearch(q, job.title, job.kicker, job.meta, job.summary, job.poster, job.price));
   const anyJobs = data.campusJobs.length || data.jobs.length;
   const anyMatch = campusJobs.length || jobs.length;
+  const exploreJobs = data.campusJobs.length
+    ? `<button class="ghost-button" data-action="explore-campus-jobs">Explore SDSU jobs</button>`
+    : `<button class="ghost-button" data-view="book">Explore services</button>`;
   const studentGrid = jobs.length
     ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job")).join("")}</div>`
     : data.jobs.length
-      ? `<div class="empty-state"><div class="empty-shape">⌕</div><h3>No student posts match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
-      : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>No student jobs posted yet.</h3><p class="muted">Know of one? Post it and other students can message you.</p></div>`;
+      ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student posts match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
+      : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student jobs posted yet.</h3><p class="muted">Know of one? Post it and other students can message you.</p><div class="button-row">${exploreJobs}<button class="primary-button" data-action="toggle-job-form">Post a job ${icon("plus")}</button></div></div>`;
   const emptySearch = anyJobs && !anyMatch
-    ? `<div class="empty-state"><div class="empty-shape">⌕</div><h3>No jobs match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
+    ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No jobs match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
     : "";
 
   return `<div class="browse-header"><div><div class="eyebrow">Campus work</div><h1>Job Board</h1></div><button class="primary-button" data-action="toggle-job-form">${state.jobFormOpen ? "Close" : `Post a job ${icon("plus")}`}</button></div>
@@ -986,7 +1020,7 @@ function housingView() {
     ${apartmentSection()}
     <section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Posted by students</h2></div>${homes.length
       ? `<div class="board-grid">${homes.map((home) => contentBoardCard(home, "open-housing")).join("")}</div>`
-      : `<div class="empty-state"><div class="empty-shape">⌁</div><h3>No rooms or subleases posted yet.</h3><p class="muted">Have a room to fill? Post it and other students can message you.</p></div>`}</section>`;
+      : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No rooms or subleases posted yet.</h3><p class="muted">Have a room to fill? Post it and other students can message you.</p></div>`}</section>`;
 }
 
 /* ---------- Tickets ---------- */
@@ -1153,7 +1187,9 @@ function youView() {
       <button class="quick-action" data-action="open-help"><span class="trust-icon">${icon("help")}</span><strong>Get help</strong><span>Support and safety</span></button>
     </div>
   </section>
-  <section class="section sell-hero profile-sell-hero"><div class="eyebrow">Apply to sell</div><h2>Join campus sellers and start earning.</h2><div class="button-row"><button class="primary-button" data-action="switch-mode">Open Seller Hub ${icon("arrow")}</button><button class="ghost-button sell-hero-ghost" data-action="start-selling">Apply to sell</button></div></section>`;
+  ${getSeller(myId())
+    ? `<section class="section sell-hero profile-sell-hero"><div class="eyebrow">Seller Hub</div><h2>Manage your store, listings and orders.</h2><div class="button-row"><button class="primary-button" data-action="switch-mode">Open Seller Hub ${icon("arrow")}</button></div></section>`
+    : `<section class="section sell-hero profile-sell-hero"><div class="eyebrow">Apply to sell</div><h2>Join campus sellers and start earning.</h2><div class="button-row">${sellerApplyLink("Apply to sell", "primary-button")}</div></section>`}`;
 }
 
 /* ---------- Selling ---------- */

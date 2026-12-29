@@ -291,13 +291,27 @@ Object.assign(ACTIONS, {
 
   /* Job Board and Housing */
 
-  "toggle-job-form": update(() => ({ jobFormOpen: !state.jobFormOpen })),
-  "toggle-housing-form": update(() => ({
-    housingFormOpen: !state.housingFormOpen,
-    housingPhotoUrl: "",
-    housingPhotoId: "",
-    housingPhotoUploading: false,
-  })),
+  "toggle-job-form": () => {
+    state.jobFormOpen = !state.jobFormOpen;
+    render();
+    if (state.jobFormOpen) document.querySelector(".job-post-form")?.scrollIntoView({ block: "center" });
+  },
+  "explore-campus-jobs": () => {
+    state.jobQuery = "";
+    state.jobFormOpen = false;
+    render();
+    document.querySelector("#sdsu-jobs")?.scrollIntoView({ block: "start" });
+  },
+  "toggle-housing-form": () => {
+    Object.assign(state, {
+      housingFormOpen: !state.housingFormOpen,
+      housingPhotoUrl: "",
+      housingPhotoId: "",
+      housingPhotoUploading: false,
+    });
+    render();
+    if (state.housingFormOpen) document.querySelector('form[data-form="post-housing"]')?.scrollIntoView({ block: "center" });
+  },
   "remove-housing-photo": update(() => ({ housingPhotoUrl: "", housingPhotoId: "", housingPhotoUploading: false })),
   "open-job": (target) => setView("jobs", { selectedJobId: target.dataset.id, selectedCampusJobId: null, jobFormOpen: false }),
   "open-campus-job": (target) => setView("jobs", { selectedCampusJobId: target.dataset.id, selectedJobId: null, jobFormOpen: false }),
@@ -327,7 +341,7 @@ Object.assign(ACTIONS, {
     await refresh("account");
     showToast(`${ACCOUNT_SETTING_LABELS[key]} ${account[key] ? "on" : "off"}.`);
   },
-  /* Selling — "start-selling" / create-store live in shared/sell-onboard.js */
+  /* Selling — "start-selling" lives in shared/sell-onboard.js and opens the application form. */
 
   "choose-sell-kind": update((target) => ({ sellKind: target.dataset.kind, sellMerchandiseType: target.dataset.kind === "product" ? state.sellMerchandiseType : null })),
   "choose-merchandise-type": update((target) => ({ sellMerchandiseType: target.dataset.merchandiseType })),

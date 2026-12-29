@@ -286,7 +286,7 @@ function sellerListingsView() {
     ? groups.map((group) => `<section class="listing-group">${group.title ? `<div class="listing-group-head"><h2>${group.title}</h2></div>` : ""}<div class="listing-manage-list">${columnHead(group.items)}${group.items.map(listingManageCard).join("")}</div></section>`).join("")
     : "";
   const empty = all.length
-    ? `<div class="empty-state"><div class="empty-shape">⌁</div><h3>Nothing matches.</h3><p class="muted">Try another status, or clear the type and search filters.</p><button class="ghost-button" data-action="seller-clear-listing-filters">Clear filters</button></div>`
+    ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Nothing matches.</h3><p class="muted">Try another status, or clear the type and search filters.</p><button class="ghost-button" data-action="seller-clear-listing-filters">Clear filters</button></div>`
     : `<div class="empty-state"><div class="empty-shape">＋</div><h3>No listings yet.</h3><p class="muted">Add a service or product. You can publish it now or keep it as a draft.</p><button class="primary-button" data-view="seller-new">${icon("plus")} New listing</button></div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Listings", sub: "What you offer, and whether buyers can see it.", actions: `<button class="primary-button" data-view="seller-new">${icon("plus")} New listing</button>` })}
     ${tabBar(tabs, ui.listingsTab, "seller-set-listings-tab", true)}
@@ -785,7 +785,7 @@ function storeManageCard(store) {
 
 function sellerStoresView() {
   const store = myStore();
-  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">⌁</div><h3>No store on this profile.</h3><p class="muted">Listings, collections and policies all belong to that one store.</p><button type="button" class="primary-button" data-action="create-store">Create your store ${icon("arrow")}</button></div>`;
+  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No store on this profile.</h3><p class="muted">Stores are set up after a seller application is approved.</p>${sellerApplyLink("Apply to sell", "primary-button")}</div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store, and every listing lives here." })}
     <div class="store-manage-grid store-manage-single">${storeManageCard(store)}</div>`;
 }
