@@ -162,6 +162,7 @@ router.get('/changes', asyncHandler(notifications.changes));
 
 router.get('/board-posts', asyncHandler(boards.list));
 router.post('/board-posts', asyncHandler(boards.create));
+router.patch('/board-posts/:id', asyncHandler(boards.update));
 router.delete('/board-posts/:id', asyncHandler(boards.remove));
 router.get('/directory', asyncHandler(directory.list));
 router.post('/support', asyncHandler(support.create));

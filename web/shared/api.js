@@ -343,6 +343,12 @@ const api = (() => {
     /** `kind` is "resell" (with a price) or "request". */
     postTicket: ({ kind, event, price }) => postToBoard("ticket", { ticketKind: kind, event, price }),
 
+    /** Changes one of your own job or housing posts. `fields` are the same as when posting it. */
+    updateBoardPost: async (id, fields) => {
+      const { post } = await ccFetch(`/board-posts/${encodeURIComponent(id)}`, { method: "PATCH", body: fields });
+      return post;
+    },
+
     /** Takes one of your own posts off its board. Conversations about it stay in the inbox. */
     removeBoardPost: async (id) => { await ccFetch(`/board-posts/${encodeURIComponent(id)}`, { method: "DELETE" }); },
 

@@ -8,6 +8,7 @@
 const { httpError } = require('../auth/httpError');
 const { createRateLimiter } = require('../auth/rateLimit');
 const { displayNameOf } = require('../people');
+const db = require('../db');
 const store = require('../boards/store');
 const { readPost, isBoard } = require('../boards/rules');
 const { toPost } = require('../boards/mapPost');
@@ -48,6 +49,34 @@ exports.create = async (req, res) => {
   }
   const row = await store.create({ ...post, authorId: userId, authorName: displayNameOf(user) });
   res.status(201).json({ post: toPost(row, userId) });
+};
+
+/**
+ * PATCH /api/cc/board-posts/:id
+ * Changes your own job or housing post. The same answers are required as when posting it.
+ * Conversations already open about it pick up the new title.
+ */
+exports.update = async (req, res) => {
+  const { userId } = await requireApprovedUser(req, res);
+  const existing = await store.findOpen(req.params.id);
+  if (!existing || existing.author_id !== userId || !['job', 'housing'].includes(existing.kind)) {
+    throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
+  }
+  const post = readPost({ ...req.body, kind: existing.kind });
+  const row = await store.update({
+    id: existing.id,
+    authorId: userId,
+    title: post.title,
+    summary: post.summary,
+    details: post.details,
+  });
+  if (!row) throw httpError(404, 'post-not-found', 'That post is no longer on the board.');
+  await db.query(
+    `update threads set context_title = $1
+     where context_id = $2 and kind = $3`,
+    [row.title, String(row.id), row.kind]
+  );
+  res.json({ post: toPost(row, userId) });
 };
 
 /**

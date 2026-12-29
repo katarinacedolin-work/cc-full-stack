@@ -780,7 +780,7 @@ function boardInquiryDetail(kind, item) {
   const backButton = (content, className) => `<button class="${className}" data-action="close-board-item">${content}</button>`;
   const facts = item.facts.map(([label, value]) => `<div class="info-row info-row-line"><span class="trust-icon">${icon("check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`).join("");
   const messageAction = item.mine
-    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="ghost-button" data-action="remove-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
+    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="ghost-button" data-action="remove-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
   const others = (job ? data.jobs : data.housing).filter((entry) => entry.id !== item.id).slice(0, 8);
   const more = others.length
@@ -797,19 +797,20 @@ function boardInquiryDetail(kind, item) {
     ${more}`;
 }
 
-function jobPostForm() {
-  return `<form class="form-card job-post-form" data-form="post-job">
-    <div class="eyebrow">Post a job</div>
-    <h3>Put a job on the board.</h3>
+function jobPostForm(job) {
+  const editing = Boolean(job);
+  return `<form class="form-card job-post-form" data-form="${editing ? "edit-job" : "post-job"}"${editing ? ` data-id="${escapeHtml(job.id)}"` : ""}>
+    <div class="eyebrow">${editing ? "Edit job" : "Post a job"}</div>
+    <h3>${editing ? "Update this job." : "Put a job on the board."}</h3>
     <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
     <div class="form-grid">
-      <div class="field"><label for="job-title">Job title</label><input id="job-title" name="title" required maxlength="60" placeholder="e.g. Move-in helper" /></div>
-      <div class="field"><label for="job-where">Where</label><input id="job-where" name="where" required maxlength="60" placeholder="e.g. Tenochca" /></div>
-      <div class="field"><label for="job-schedule">Schedule</label><input id="job-schedule" name="schedule" required maxlength="60" placeholder="e.g. Saturday morning" /></div>
-      <div class="field"><label for="job-pay">Pay</label><input id="job-pay" name="pay" required maxlength="24" placeholder="e.g. $20/hr" /></div>
-      <div class="field full"><label for="job-summary">What the job is</label><textarea id="job-summary" name="summary" required maxlength="240" placeholder="What should a student know before they take it?"></textarea></div>
+      <div class="field"><label for="job-title">Job title</label><input id="job-title" name="title" required maxlength="60" placeholder="e.g. Move-in helper" value="${escapeHtml(job?.title || "")}" /></div>
+      <div class="field"><label for="job-where">Where</label><input id="job-where" name="where" required maxlength="60" placeholder="e.g. Tenochca" value="${escapeHtml(job?.kicker || "")}" /></div>
+      <div class="field"><label for="job-schedule">Schedule</label><input id="job-schedule" name="schedule" required maxlength="60" placeholder="e.g. Saturday morning" value="${escapeHtml(job?.meta || "")}" /></div>
+      <div class="field"><label for="job-pay">Pay</label><input id="job-pay" name="pay" required maxlength="24" placeholder="e.g. $20/hr" value="${escapeHtml(job?.price || "")}" /></div>
+      <div class="field full"><label for="job-summary">What the job is</label><textarea id="job-summary" name="summary" required maxlength="240" placeholder="What should a student know before they take it?">${escapeHtml(job?.summary || "")}</textarea></div>
     </div>
-    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">Post job ${icon("arrow")}</button><button class="ghost-button" type="button" data-action="toggle-job-form">Cancel</button></div>
+    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">${editing ? "Save changes" : `Post job ${icon("arrow")}`}</button><button class="ghost-button" type="button" data-action="${editing ? "cancel-board-edit" : "toggle-job-form"}">Cancel</button></div>
   </form>`;
 }
 
@@ -866,6 +867,9 @@ function campusJobDetail(job) {
 
 function jobBoardView() {
   const selected = data.jobs.find((job) => job.id === state.selectedJobId);
+  if (selected && state.editingBoardPostId === selected.id) {
+    return `<div class="page-top-row"><button class="back-button" data-action="cancel-board-edit">${icon("chevron-left")} Back to job</button></div>${jobPostForm(selected)}`;
+  }
   if (selected) return boardInquiryDetail("job", selected);
   const campusJob = data.campusJobs.find((job) => job.id === state.selectedCampusJobId);
   if (campusJob) return campusJobDetail(campusJob);
@@ -892,19 +896,20 @@ function jobBoardView() {
     ${emptySearch ? "" : `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Posted by students</h2></div>${studentGrid}</section>`}`;
 }
 
-function housingPostForm() {
-  return `<form class="form-card job-post-form" data-form="post-housing">
-    <div class="eyebrow">Post a place</div>
-    <h3>Put a room or sublease on the board.</h3>
+function housingPostForm(home) {
+  const editing = Boolean(home);
+  return `<form class="form-card job-post-form" data-form="${editing ? "edit-housing" : "post-housing"}"${editing ? ` data-id="${escapeHtml(home.id)}"` : ""}>
+    <div class="eyebrow">${editing ? "Edit place" : "Post a place"}</div>
+    <h3>${editing ? "Update this room or sublease." : "Put a room or sublease on the board."}</h3>
     <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
     <div class="form-grid">
-      <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" /></div>
-      <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" /></div>
-      <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" /></div>
-      <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" /></div>
-      <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?"></textarea></div>
+      <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" value="${escapeHtml(home?.title || "")}" /></div>
+      <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" value="${escapeHtml(home?.kicker || "")}" /></div>
+      <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" value="${escapeHtml(home?.meta || "")}" /></div>
+      <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" value="${escapeHtml(home?.price || "")}" /></div>
+      <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?">${escapeHtml(home?.summary || "")}</textarea></div>
     </div>
-    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">Post place ${icon("arrow")}</button><button class="ghost-button" type="button" data-action="toggle-housing-form">Cancel</button></div>
+    <div class="button-row" style="margin-top: 16px"><button class="primary-button" type="submit">${editing ? "Save changes" : `Post place ${icon("arrow")}`}</button><button class="ghost-button" type="button" data-action="${editing ? "cancel-board-edit" : "toggle-housing-form"}">Cancel</button></div>
   </form>`;
 }
 
@@ -965,6 +970,9 @@ function agentInquiryDetail(agent) {
 function housingView() {
   const homes = data.housing;
   const selected = homes.find((home) => home.id === state.selectedHousingId);
+  if (selected && state.editingBoardPostId === selected.id) {
+    return `<div class="page-top-row"><button class="back-button" data-action="cancel-board-edit">${icon("chevron-left")} Back to place</button></div>${housingPostForm(selected)}`;
+  }
   if (selected) return boardInquiryDetail("housing", selected);
   const agent = data.agents.find((entry) => entry.id === state.selectedAgentId);
   if (agent) return agentInquiryDetail(agent);

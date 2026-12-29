@@ -77,3 +77,21 @@ exports.close = async ({ id, authorId }) => {
   );
   return rows[0] || null;
 };
+
+/**
+ * Changes a job or housing post that is still on its board. Only its author can.
+ * The kind stays the same, and the time it comes down does not start over.
+ *
+ * @returns {Promise<Object|null>} the row, or null when it isn't theirs or is no longer up
+ */
+exports.update = async ({ id, authorId, title, summary, details }) => {
+  if (!isId(id)) return null;
+  const { rows } = await db.query(
+    `update board_posts
+     set title = $3, summary = $4, details = $5
+     where id = $1 and author_id = $2 and kind in ('job', 'housing') and ${ON_BOARD}
+     returning *`,
+    [id, authorId, title, summary, JSON.stringify(details)]
+  );
+  return rows[0] || null;
+};
