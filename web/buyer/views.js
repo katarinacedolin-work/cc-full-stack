@@ -230,7 +230,7 @@ function homeView() {
   return `<div class="home-page">
     ${todayAtSdsuCard()}
     <section class="section section-home-shelf home-section">
-      <div class="section-header section-header-shelf"><h2>Popular on campus</h2><button class="text-button" data-view="search">See all ${icon("arrow")}</button></div>
+      <div class="section-header section-header-shelf"><h2>Popular on campus</h2><button class="text-button" data-view="book">See all ${icon("arrow")}</button></div>
       ${popular.length ? `<div class="home-popular-grid">${popular.map(homePopularCard).join("")}</div>` : `<p class="muted">Nothing popular is listed yet.</p>`}
     </section>
     <section class="section section-home-shelf home-section">
