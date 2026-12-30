@@ -401,7 +401,8 @@
 .detail-copy .price { display: block; margin-top: 14px; font-size: 28px; }
 .detail-actions { display: flex; gap: 10px; margin: 23px 0; }
 .detail-actions .primary-button { flex: 1; }
-.seller-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
+.seller-card:has(> .seller-card-main) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.seller-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
 .seller-card-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .seller-avatar { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; overflow: hidden; border-radius: 50%; background: var(--cobalt); color: #fff; font-size: 13px; font-weight: 900; }
 .seller-name { margin-bottom: 3px; font-size: 14px; font-weight: 900; }
@@ -623,7 +624,7 @@
 .chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 19px 22px; border-bottom: 1px solid var(--line); }
 .chat-person { display: flex; align-items: center; gap: 10px; }
 .chat-person strong { display: block; font-size: 14px; }
-.chat-person span { display: block; color: var(--muted); font-size: 11px; }
+.chat-person span:where(:not(.mini-avatar)) { display: block; color: var(--muted); font-size: 11px; }
 .chat-messages { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 23px; overflow-y: auto; background: #fcfcfa; }
 .chat-date { align-self: center; color: var(--muted); font-size: 11px; }
 .message { max-width: 70%; padding: 11px 13px; border-radius: 15px; font-size: 13px; line-height: 1.45; }
@@ -713,8 +714,8 @@
 .sell-hero .primary-button:hover { background: #ffe17e; }
 .seller-premium { margin: 16px 0; }
 .seller-premium h2 { max-width: 720px; font-size: clamp(28px, 3vw, 40px); }
-.sell-options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 22px; }
-.sell-option { display: flex; align-items: center; gap: 15px; padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: #fff; text-align: left; }
+.sell-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.sell-option { display: flex; align-items: center; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: #fff; text-align: left; }
 .sell-option:hover, .sell-option.selected { border-color: var(--cobalt); box-shadow: var(--shadow-small); }
 .sell-option.selected { background: #f1f3ff; }
 .sell-option-icon { display: grid; place-items: center; width: 51px; height: 51px; border-radius: 15px; font-size: 24px; }
@@ -849,3 +850,47 @@
 @media (max-width: 800px) {
   .ticket-pass { grid-template-columns: 1fr; }
 }
+
+/* Spacing audit: title and detail sit on their own lines */
+.sell-option > span:last-child { display: grid; gap: 4px; min-width: 0; }
+.activity-title, .activity-sub { display: block; }
+
+/* Spacing audit: page header buttons keep one line and drop below the title when tight */
+.page-top-row { flex-wrap: wrap; }
+.page-top-row > button, .page-top-row .button-row > button { white-space: nowrap; }
+
+/* Spacing audit: paired cards keep ratings level when titles wrap */
+.home-popular-button { height: 100%; }
+.home-popular-rating { margin-top: auto; }
+
+/* Spacing audit: 44px tap areas on touch widths, without moving anything */
+@media (max-width: 900px) {
+  .back-button, .text-button, .ticket-post-button { position: relative; }
+  .back-button::after, .text-button::after { content: ""; position: absolute; inset: 50% -4px auto; height: 44px; transform: translateY(-50%); }
+  .ticket-post-button::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+}
+.home-popular-button { display: flex; flex-direction: column; }
+
+/* Spacing audit: order rows read left to right */
+.activity-row { text-align: left; }
+.activity-main > span:last-child { min-width: 0; }
+
+/* Spacing audit: small controls reach 44px on touch widths */
+@media (max-width: 900px) {
+  .ghost-button:not(.ticket-post-button), .segment, .tab-bar-item, .filter-button, .seller-tab, .quick-reply, .category-chip, .icon-button, .ticket-dm-button, .row-title { min-height: 44px; }
+  .icon-button { min-width: 44px; }
+  .brand-button, .context-chip { position: relative; }
+  .brand-button::after, .context-chip::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+}
+
+/* Spacing audit: the whole search box is tappable, not just the line of text */
+.global-search input { align-self: stretch; min-height: 42px; }
+@media (max-width: 900px) {
+  body .ghost-button:not(.ticket-post-button), body .tab-bar .tab-bar-item { min-height: 44px; }
+  .global-search input { min-height: 44px; }
+}
+
+/* Spacing audit: ticket search keeps its text centred */
+.ticket-chat-search { min-height: 44px; }
+.ticket-chat-search input { padding-top: 0; padding-bottom: 0; }
+@media (max-width: 900px) { .ticket-dm-button { min-width: 44px; } }

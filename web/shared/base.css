@@ -285,8 +285,8 @@ h4 { font-size: 17px; margin-bottom: 6px; }
   .brand-campus-separator { font-size: 18px; }
   .desktop-header { padding-bottom: 12px; }
   .header-actions { gap: 6px; }
-  .header-actions .icon-button { width: 36px; height: 36px; }
-  .avatar-small { width: 36px; height: 36px; }
+  .header-actions .icon-button { width: 44px; height: 44px; }
+  .avatar-small { width: 44px; height: 44px; }
   main { width: calc(100% - 32px); padding-top: 25px; padding-bottom: 35px; }
   .mobile-bottom-nav { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); padding: 8px 6px max(8px, env(safe-area-inset-bottom)); background: rgba(250,250,247,.96); border-top: 1px solid var(--line); backdrop-filter: blur(18px); }
   .mobile-nav-link { display: grid; place-items: center; gap: 3px; padding: 5px 0; font-size: 10px; color: var(--muted); }

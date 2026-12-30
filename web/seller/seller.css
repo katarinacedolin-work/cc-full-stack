@@ -790,3 +790,37 @@ body[data-mode="seller"] .availability-layout > .seller-card { display: flex; fl
   .store-manage-grid { grid-template-columns: 1fr; }
   .seller-title { font-size: 36px; }
 }
+
+/* Spacing audit: in one column, search boxes keep their own height */
+@media (max-width: 680px) {
+  .listings-toolbar .listings-search, .seller-toolbar .seller-search { flex: 0 0 auto; max-width: none; }
+  .recent-order { flex-wrap: wrap; }
+  .recent-order-end { width: 100%; justify-content: flex-end; }
+}
+@media (max-width: 680px) {
+  .orders-table .seller-row-button { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* Spacing audit: cards sharing a row start at the same height */
+.analytics-grid > .seller-card { margin-top: 0; }
+
+/* Spacing audit: round avatars stay round, card links stay on one line */
+.recent-order .mini-avatar { flex-shrink: 0; }
+.seller-card-header .text-button { flex-shrink: 0; white-space: nowrap; }
+
+/* Spacing audit: long listing names wrap inside their row */
+.row-title, .row-title > span:last-child { min-width: 0; }
+.row-title .activity-title { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 680px) {
+  .top-table .seller-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+@media (max-width: 900px) {
+  body .ghost-button.compact, body .tab-bar .tab-bar-item, body .listing-more-menu button { min-height: 44px; }
+}
+
+/* Spacing audit: chat header buttons drop to their own row on phones instead of squeezing the name */
+@media (max-width: 680px) {
+  .seller-conversation-header .chat-header, .chat-header:has(.context-chip) { flex-wrap: wrap; }
+  .chat-header:has(.context-chip) .button-row { flex-wrap: nowrap; }
+}
