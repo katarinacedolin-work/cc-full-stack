@@ -24,8 +24,7 @@ Object.assign(VIEWS, {
   "sign-in": () =>
     authShell(
       "Sign in",
-      `<p class="muted">Use your SDSU email. Google works when that address is on a personal Google account.</p>
-      <form data-form="sign-in">
+      `<form data-form="sign-in">
         <div class="field"><label for="sign-in-email">SDSU email</label><input id="sign-in-email" name="email" type="email" required autocomplete="username" value="${escapeHtml(state.authEmail || "")}" /></div>
         <div class="field"><label for="sign-in-password">Password</label><input id="sign-in-password" name="password" type="password" required autocomplete="current-password" /></div>
         ${authError()}
