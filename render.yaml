@@ -1,0 +1,69 @@
+# Render Blueprint for Campus Connect: the site (/ and /sell), its background worker and Postgres.
+services:
+  - type: web
+    name: campus-connect-web
+    runtime: node
+    plan: 0.5c-512mb
+    branch: render-deploy
+    buildCommand: yarn install --frozen-lockfile
+    preDeployCommand: node server/cc/db/migrate.js
+    startCommand: node server/cc/web.js
+    healthCheckPath: /healthz
+    domains:
+      - sdsu.campusconnect.market
+    envVars:
+      - fromGroup: campus-connect
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campus-connect-db
+          property: connectionString
+      - key: SHARETRIBE_SDK_CLIENT_SECRET
+        sync: false
+      - key: BASIC_AUTH_USERNAME
+        sync: false
+      - key: BASIC_AUTH_PASSWORD
+        sync: false
+      - key: REACT_APP_SHARETRIBE_SDK_CLIENT_ID
+        sync: false
+      - key: REACT_APP_STRIPE_PUBLISHABLE_KEY
+        sync: false
+
+  - type: worker
+    name: campus-connect-worker
+    runtime: node
+    plan: 0.5c-512mb
+    branch: render-deploy
+    buildCommand: yarn install --frozen-lockfile
+    startCommand: node server/cc/worker.js
+    envVars:
+      - fromGroup: campus-connect
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campus-connect-db
+          property: connectionString
+      - key: SHARETRIBE_INTEGRATION_CLIENT_ID
+        sync: false
+      - key: SHARETRIBE_INTEGRATION_CLIENT_SECRET
+        sync: false
+
+envVarGroups:
+  - name: campus-connect
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: NODE_ENV
+        value: production
+      - key: REACT_APP_ENV
+        value: production
+      - key: REACT_APP_MARKETPLACE_NAME
+        value: Campus Connect
+      - key: REACT_APP_MARKETPLACE_ROOT_URL
+        value: https://sdsu.campusconnect.market
+      - key: REACT_APP_SHARETRIBE_USING_SSL
+        value: 'true'
+      - key: SERVER_SHARETRIBE_TRUST_PROXY
+        value: 'true'
+
+databases:
+  - name: campus-connect-db
+    plan: 0.1c-256mb

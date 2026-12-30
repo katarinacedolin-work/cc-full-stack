@@ -5,7 +5,7 @@
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
-const { accentOf, emojiOf } = require('../listings/mapListing');
+const { accentOf, emojiOf, isRemovedListing } = require('../listings/mapListing');
 const { assertWithinLimit } = require('./limits');
 
 const requireUser = async (req, res) => {
@@ -102,13 +102,65 @@ const toStore = (store, seller) => {
   };
 };
 
+const MAX_LISTING_PAGES = 10;
+
+/**
+ * The store shown for a seller who has published listings but has no saved store, such as
+ * someone who signed up through Sharetribe. It holds all of that seller's listings.
+ */
+const defaultStore = seller => {
+  const profile = seller.attributes?.profile || {};
+  const publicData = profile.publicData || {};
+  const missing = 'Not added yet';
+  return {
+    ...toStore(
+      {
+        id: `seller-${seller.id.uuid}`,
+        name: profile.displayName || 'Student store',
+        handle: publicData.handle || '',
+        about: publicData.bio || profile.bio || '',
+        policies: { cancellation: missing, pickup: missing, hours: missing },
+      },
+      seller
+    ),
+    isDefault: true,
+  };
+};
+
+/** The stores of everyone with a published listing. */
+const publicStores = async sdk => {
+  const sellers = new Map();
+  for (let page = 1; page <= MAX_LISTING_PAGES; page += 1) {
+    const response = await sdk.listings.query({ include: ['author'], page, perPage: 100 });
+    const authors = new Map(
+      (response.data.included || [])
+        .filter(entity => entity.type === 'user')
+        .map(entity => [entity.id.uuid, entity])
+    );
+    response.data.data
+      .filter(listing => !isRemovedListing(listing))
+      .forEach(listing => {
+        const author = authors.get(listing.relationships?.author?.data?.id?.uuid);
+        if (author) sellers.set(author.id.uuid, author);
+      });
+    if (page >= (response.data.meta?.totalPages || 1)) break;
+  }
+
+  return [...sellers.values()].flatMap(seller => {
+    const saved = storesOf(seller);
+    return saved.length > 0 ? saved.map(store => toStore(store, seller)) : [defaultStore(seller)];
+  });
+};
+
 /**
  * GET /api/cc/stores
+ * Every seller's store, for buyers. With mine=1, only the signed-in seller's saved stores.
  */
 exports.list = async (req, res) => {
-  const sdk = getSdk(req, res);
-  // Browse: query users who have published a store. Until we have a search index for that,
-  // return the signed-in seller's stores, or an empty list for anonymous browse.
+  if (req.query?.mine !== '1') {
+    res.json({ stores: await publicStores(getSdk(req, res)) });
+    return;
+  }
   try {
     const { user } = await requireUser(req, res);
     res.json({ stores: storesOf(user).map(store => toStore(store, user)) });
@@ -125,13 +177,11 @@ exports.list = async (req, res) => {
  * GET /api/cc/stores/:id
  */
 exports.show = async (req, res) => {
-  const { sdk, user } = await requireUser(req, res);
-  const store = storesOf(user).find(entry => entry.id === req.params.id);
+  const store = (await publicStores(getSdk(req, res))).find(entry => entry.id === req.params.id);
   if (!store) {
-    // Other sellers' stores will come from a user query once Console search is set up.
     throw httpError(404, 'store-not-found', 'That store is no longer here.');
   }
-  res.json({ store: toStore(store, user) });
+  res.json({ store });
 };
 
 const text = value =>

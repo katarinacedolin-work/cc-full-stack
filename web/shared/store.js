@@ -187,13 +187,13 @@ const storesForSeller = (sellerId) => data.stores.filter((store) => store.seller
  * Matching `storeId` alone would let a listing show up on another seller's shop.
  */
 const listingOnStore = (listing, store) =>
-  Boolean(listing && store && listing.storeId && listing.sellerId) &&
-  listing.storeId === store.id &&
-  listing.sellerId === store.sellerId;
+  Boolean(listing && store && listing.sellerId) &&
+  listing.sellerId === store.sellerId &&
+  (store.isDefault || listing.storeId === store.id);
 
 /** The store this listing belongs to, or null when the store id is not one this seller owns. */
 const storeForListing = (listing) => {
-  const store = listing ? getStore(listing.storeId) : null;
+  const store = listing ? getStore(listing.storeId) || getStore(`seller-${listing.sellerId}`) : null;
   return listingOnStore(listing, store) ? store : null;
 };
 

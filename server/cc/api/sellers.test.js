@@ -1,3 +1,7 @@
+jest.mock('../../api-util/sdk', () => ({ getSdk: jest.fn(), typeHandlers: [] }));
+
+const { getSdk } = require('../../api-util/sdk');
+const sellersApi = require('./sellers');
 const { toSeller, cleanProfile, isDevTestAccount } = require('./sellers');
 
 const user = (profile = {}) => ({
@@ -82,5 +86,39 @@ describe('cleanProfile', () => {
     expect(() => cleanProfile({ name: 'Maya', handle: '@maya', response: 'instantly' })).toThrow(
       'Pick a response-time goal from the list.'
     );
+  });
+});
+
+describe('seller flag from Console', () => {
+  const show = async metadata => {
+    getSdk.mockReturnValue({
+      currentUser: {
+        show: jest.fn().mockResolvedValue({
+          data: {
+            data: {
+              id: { uuid: 'new-seller' },
+              attributes: {
+                state: 'active',
+                email: 'new@sdsu.edu',
+                emailVerified: true,
+                profile: { displayName: 'New Seller', metadata },
+              },
+            },
+          },
+        }),
+      },
+      ownListings: { query: jest.fn().mockResolvedValue({ data: { data: [] } }) },
+    });
+    const res = { json: jest.fn() };
+    await sellersApi.show({}, res);
+    return res.json.mock.calls[0][0].seller;
+  };
+
+  it('opens Seller Hub before the first listing', async () => {
+    expect(await show({ seller: true })).toMatchObject({ name: 'New Seller' });
+  });
+
+  it('keeps it locked without the flag', async () => {
+    expect(await show({})).toBeNull();
   });
 });

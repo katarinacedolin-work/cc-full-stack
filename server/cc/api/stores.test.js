@@ -267,3 +267,46 @@ describe('stores.upsert', () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 });
+
+describe('public stores', () => {
+  const author = (id, profile) => ({ type: 'user', id: { uuid: id }, attributes: { profile } });
+  const listingBy = (id, publicData = {}) => ({
+    attributes: { publicData },
+    relationships: { author: { data: { id: { uuid: id } } } },
+  });
+  const catalog = {
+    data: {
+      data: [
+        listingBy('new'),
+        listingBy('new'),
+        listingBy('saved'),
+        listingBy('gone', { removed: true }),
+      ],
+      included: [
+        author('new', { displayName: 'Oliver K' }),
+        author('saved', { displayName: 'Maya Chen', publicData: { stores: [savedStore] } }),
+        author('gone', { displayName: 'Left Already' }),
+      ],
+      meta: { totalPages: 1 },
+    },
+  };
+
+  beforeEach(() => {
+    getSdk.mockReset();
+    getSdk.mockReturnValue({ listings: { query: jest.fn().mockResolvedValue(catalog) } });
+  });
+
+  it('lists every seller with a published listing, without signing in', async () => {
+    const res = mockRes();
+    await stores.list({ query: {} }, res);
+    const listed = res.json.mock.calls[0][0].stores;
+    expect(listed.map(store => store.id)).toEqual(['seller-new', 'maya-makes-photo']);
+    expect(listed[0]).toMatchObject({ name: 'Oliver K', sellerId: 'new', isDefault: true });
+  });
+
+  it("opens another seller's store", async () => {
+    const res = mockRes();
+    await stores.show({ params: { id: 'seller-new' } }, res);
+    expect(res.json.mock.calls[0][0].store.name).toBe('Oliver K');
+  });
+});

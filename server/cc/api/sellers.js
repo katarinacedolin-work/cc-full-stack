@@ -116,6 +116,8 @@ const isDevTestAccount = user =>
  */
 const isSeller = async (sdk, user) => {
   if (isDevTestAccount(user)) return true;
+  // Set by the team on the user's page in Console. Users can't write their own metadata.
+  if (user.attributes?.profile?.metadata?.seller === true) return true;
   if (storeIdsOf(user).length > 0) return true;
   const response = await sdk.ownListings.query({
     perPage: 10,

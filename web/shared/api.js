@@ -257,7 +257,7 @@ const api = (() => {
     getMySellerProfile: async () => (await ccFetch("/seller-profile").catch(() => ({ seller: null }))).seller,
     getStores: async () => {
       try {
-        const { stores } = await ccFetch("/stores");
+        const { stores } = await ccFetch(`/stores${document.body.dataset.mode === "seller" ? "?mine=1" : ""}`);
         // Empty is a real result: anonymous browse and a seller with no store.
         return Array.isArray(stores) ? stores : [];
       } catch {
