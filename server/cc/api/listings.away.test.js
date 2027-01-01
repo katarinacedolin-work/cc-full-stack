@@ -33,7 +33,10 @@ describe('listings.setAwayMode', () => {
           state: 'active',
           email: 'maya@sdsu.edu',
           emailVerified: true,
-          profile: { privateData: { campus: 'SDSU', awayMode: false } },
+          profile: {
+            metadata: { seller: true },
+            privateData: { campus: 'SDSU', awayMode: false },
+          },
         },
       },
     },

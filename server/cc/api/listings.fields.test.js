@@ -19,7 +19,10 @@ const user = {
     state: 'active',
     email: 'maya@sdsu.edu',
     emailVerified: true,
-    profile: { publicData: { stores: [{ id: 'my-store', name: 'Mine' }] } },
+    profile: {
+      metadata: { seller: true },
+      publicData: { stores: [{ id: 'my-store', name: 'Mine' }] },
+    },
   },
   relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' }, type: 'stripeAccount' } } },
 };

@@ -19,6 +19,7 @@ const user = {
     emailVerified: true,
     profile: {
       displayName: 'Maya Chen',
+      metadata: { seller: true },
       publicData: { stores: [{ id: 'my-store', name: 'Mine' }] },
     },
   },
@@ -86,14 +87,17 @@ describe('listing store ownership', () => {
     getSdk.mockReset();
   });
 
-  it('refuses a create when the student has no store yet', async () => {
+  it('refuses a create when the student has a store but no seller mark', async () => {
     getSdk.mockReturnValue({
       currentUser: {
         show: jest.fn().mockResolvedValue({
           data: {
             data: {
               ...user,
-              attributes: { ...user.attributes, profile: { publicData: {} } },
+              attributes: {
+                ...user.attributes,
+                profile: { publicData: user.attributes.profile.publicData },
+              },
             },
             included: stripeIncluded,
           },

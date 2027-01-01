@@ -14,7 +14,12 @@ describe('toSeller', () => {
     const seller = toSeller(
       user({
         displayName: 'Maya Chen',
-        publicData: { handle: '@mayamakes', campus: 'SDSU · Senior', bio: 'Photographer.', responseTime: 'same day' },
+        publicData: {
+          handle: '@mayamakes',
+          campus: 'SDSU · Senior',
+          bio: 'Photographer.',
+          responseTime: 'same day',
+        },
       })
     );
     expect(seller).toMatchObject({
@@ -30,7 +35,9 @@ describe('toSeller', () => {
   });
 
   it('leaves the response goal empty when it is not one of the offered goals', () => {
-    const seller = toSeller(user({ displayName: 'Maya Chen', publicData: { responseTime: 'soon-ish' } }));
+    const seller = toSeller(
+      user({ displayName: 'Maya Chen', publicData: { responseTime: 'soon-ish' } })
+    );
     expect(seller.response).toBe('');
   });
 
@@ -44,7 +51,15 @@ describe('toSeller', () => {
 
 describe('cleanProfile', () => {
   it('trims the name and adds the @ to the handle', () => {
-    expect(cleanProfile({ name: '  Maya   Chen ', handle: 'mayamakes', campus: ' SDSU ', bio: ' Hi ', response: 'a day' })).toEqual({
+    expect(
+      cleanProfile({
+        name: '  Maya   Chen ',
+        handle: 'mayamakes',
+        campus: ' SDSU ',
+        bio: ' Hi ',
+        response: 'a day',
+      })
+    ).toEqual({
       name: 'Maya Chen',
       handle: '@mayamakes',
       campus: 'SDSU',

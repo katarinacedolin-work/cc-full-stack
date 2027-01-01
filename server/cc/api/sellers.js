@@ -8,10 +8,10 @@ const { types } = require('sharetribe-flex-sdk');
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
+const { hasSellerMark } = require('../auth/sellerMark');
 const { normalizeEmail } = require('../auth/sdsu');
 const { displayNameOf, initialsOf, accentFor } = require('../people');
 const { isRemovedListing } = require('../listings/mapListing');
-const { storeIdsOf } = require('./stores');
 const { assertWithinLimit } = require('./limits');
 
 const { UUID } = types;
@@ -111,20 +111,8 @@ const isDevTestAccount = user =>
   Boolean(process.env.CC_DEV_LOGIN_EMAIL) &&
   normalizeEmail(user?.attributes?.email) === normalizeEmail(process.env.CC_DEV_LOGIN_EMAIL);
 
-/**
- * A signed-in student is a seller once they have a store or a listing. Until then the Seller Hub stays locked.
- */
-const isSeller = async (sdk, user) => {
-  if (isDevTestAccount(user)) return true;
-  // Set by the team on the user's page in Console. Users can't write their own metadata.
-  if (user.attributes?.profile?.metadata?.seller === true) return true;
-  if (storeIdsOf(user).length > 0) return true;
-  const response = await sdk.ownListings.query({
-    perPage: 10,
-    states: ['draft', 'pendingApproval', 'published', 'closed'],
-  });
-  return response.data.data.some(listing => !isRemovedListing(listing));
-};
+/** A signed-in student is a seller once the team has marked them. Until then the Seller Hub stays locked. */
+const isSeller = user => isDevTestAccount(user) || hasSellerMark(user);
 
 /**
  * GET /api/cc/sellers?ids=uuid,uuid
@@ -153,11 +141,11 @@ exports.list = async (req, res) => {
 
 /**
  * GET /api/cc/seller-profile
- * The signed-in student's seller card, or null while they have no store or listing yet.
+ * The signed-in student's seller card, or null until the team has marked them as a seller.
  */
 exports.show = async (req, res) => {
-  const { sdk, user } = await requireUser(req, res);
-  const seller = (await isSeller(sdk, user)) ? toSeller(user) : null;
+  const { user } = await requireUser(req, res);
+  const seller = isSeller(user) ? toSeller(user) : null;
   res.json({ seller });
 };
 

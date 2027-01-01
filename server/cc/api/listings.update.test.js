@@ -30,7 +30,12 @@ const ownListing = state => ({
 
 const stripeReadyUser = {
   id: new UUID('user-1'),
-  attributes: { state: 'active', email: 'maya@sdsu.edu', emailVerified: true },
+  attributes: {
+    state: 'active',
+    email: 'maya@sdsu.edu',
+    emailVerified: true,
+    profile: { metadata: { seller: true } },
+  },
   relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' }, type: 'stripeAccount' } } },
 };
 

@@ -236,7 +236,7 @@ const api = (() => {
 
     /**
      * The sellers behind what is on screen: the owners of the listings and stores that came back, and the signed-in
-     * seller once they have a store or a listing.
+     * seller once the team has marked them.
      */
     getSellers: async () => {
       const [listings, stores, mine] = await Promise.all([
@@ -249,11 +249,13 @@ const api = (() => {
         ? (await ccFetch(`/sellers?ids=${encodeURIComponent(ids.join(","))}`).catch(() => ({ sellers: [] }))).sellers
         : [];
       const byId = new Map(others.map((seller) => [seller.id, seller]));
+      // Seller Hub opens only when the server says this account is a seller, whatever it has listed.
+      if (!mine && document.body.dataset.mode === "seller") return [];
       if (mine) byId.set(mine.id, mine);
       return [...byId.values()];
     },
 
-    /** The signed-in student's own seller card, or null until they have a store or a listing. */
+    /** The signed-in student's own seller card, or null until the team has marked them as a seller. */
     getMySellerProfile: async () => (await ccFetch("/seller-profile").catch(() => ({ seller: null }))).seller,
     getStores: async () => {
       try {

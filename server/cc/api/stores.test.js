@@ -36,6 +36,7 @@ const signedInUser = {
     emailVerified: true,
     profile: {
       displayName: 'Maya Chen',
+      metadata: { seller: true },
       publicData: { campus: 'SDSU', stores: [savedStore] },
     },
   },
@@ -299,7 +300,11 @@ describe('stores.upsert', () => {
 });
 
 describe('public stores', () => {
-  const author = (id, profile) => ({ type: 'user', id: { uuid: id }, attributes: { profile } });
+  const author = (id, profile) => ({
+    type: 'user',
+    id: { uuid: id },
+    attributes: { profile: { metadata: { seller: true }, ...profile } },
+  });
   const listingBy = (id, publicData = {}) => ({
     attributes: { publicData },
     relationships: { author: { data: { id: { uuid: id } } } },
@@ -338,5 +343,32 @@ describe('public stores', () => {
     const res = mockRes();
     await stores.show({ params: { id: 'seller-new' } }, res);
     expect(res.json.mock.calls[0][0].store.name).toBe('Oliver K');
+  });
+});
+
+describe('a student the team has not marked as a seller', () => {
+  it('gets no store, even with one written onto their own profile', async () => {
+    const updateProfile = jest.fn();
+    const unmarked = {
+      ...signedInUser,
+      attributes: {
+        ...signedInUser.attributes,
+        profile: { displayName: 'Maya Chen', publicData: { stores: [savedStore] } },
+      },
+    };
+    getSdk.mockReturnValue({
+      currentUser: {
+        show: jest.fn().mockResolvedValue({ data: { data: unmarked } }),
+        updateProfile,
+      },
+    });
+
+    const listed = mockRes();
+    await stores.list({ query: { mine: '1' } }, listed);
+    expect(listed.json).toHaveBeenCalledWith({ stores: [] });
+    await expect(
+      stores.upsert({ params: { id: savedStore.id }, body: { name: 'Mine now' } }, mockRes())
+    ).rejects.toMatchObject({ status: 403 });
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 });

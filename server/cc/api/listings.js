@@ -5,6 +5,7 @@
 const { types } = require('sharetribe-flex-sdk');
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
+const { hasSellerMark } = require('../auth/sellerMark');
 const { assertCampusVerified } = require('../auth/campusAccess');
 const { ownedStoreId, storeIdsOf } = require('./stores');
 const { assertPayoutsReady } = require('./payouts');
@@ -169,7 +170,8 @@ const assertDuration = publicData => {
     throw httpError(
       400,
       'duration-invalid',
-      `A session must last from ${MIN_DURATION_MINUTES} minutes to ${MAX_DURATION_MINUTES / 60} hours.`
+      `A session must last from ${MIN_DURATION_MINUTES} minutes to ${MAX_DURATION_MINUTES /
+        60} hours.`
     );
   }
 };
@@ -240,6 +242,21 @@ const asUuid = id => {
  * GET /api/cc/listings
  * Query: kind, category, q, mine=1
  */
+/** Only a student the team has marked as a seller can list or put a listing back on sale. */
+const assertMayList = user => {
+  if (hasSellerMark(user)) return;
+  throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
+};
+
+/** False only when Sharetribe sent the author and they are not a marked seller. */
+const fromMarkedSeller = (listing, included) => {
+  const authorId = listing.relationships?.author?.data?.id?.uuid;
+  const author = (included || []).find(
+    entity => entity.type === 'user' && entity.id.uuid === authorId
+  );
+  return hasSellerMark(author);
+};
+
 exports.list = async (req, res) => {
   const mine = req.query.mine === '1' || req.query.mine === 'true';
   const { sdk, user } = mine ? await requireUser(req, res) : { sdk: getSdk(req, res), user: null };
@@ -280,6 +297,7 @@ exports.list = async (req, res) => {
   // it and flags it as removed. Those are left out here instead of coming back as paused.
   let listings = response.data.data
     .filter(listing => !isRemovedListing(listing))
+    .filter(listing => mine || fromMarkedSeller(listing, included))
     .map(listing => toCampusListing(listing, included));
 
   if (mine && user) {
@@ -296,7 +314,10 @@ exports.show = async (req, res) => {
   const sdk = getSdk(req, res);
   try {
     const response = await sdk.listings.show({ id: asUuid(req.params.id), ...LISTING_INCLUDE });
-    if (isRemovedListing(response.data.data)) {
+    if (
+      isRemovedListing(response.data.data) ||
+      !fromMarkedSeller(response.data.data, response.data.included)
+    ) {
       throw httpError(404, 'listing-not-found', 'That listing is no longer here.');
     }
     res.json({
@@ -417,16 +438,6 @@ exports.availability = async (req, res) => {
 };
 
 /**
- * A student can list once they have a store, or once the team has set `seller` on their user page in
- * Console (users can't write their own metadata). Such a listing is simply not in a store.
- */
-const assertMayList = user => {
-  if (user.attributes?.profile?.metadata?.seller === true) return;
-  if (storeIdsOf(user).length > 0) return;
-  throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
-};
-
-/**
  * POST /api/cc/listings
  * Body: Campus Connect listing fields. draft: true keeps it unpublished.
  */
@@ -527,6 +538,7 @@ exports.update = async (req, res) => {
     key => attrs.publicData[key] !== (current.listing.attributes.publicData || {})[key]
   );
   const goingLive = fields.status === 'active' && before.status !== 'active';
+  if (goingLive) assertMayList(user);
   if (eventChanged || goingLive) {
     assertSellableEvent(attrs.publicData);
   }
@@ -693,9 +705,7 @@ const AWAY_MAX_PAGES = 50;
 const sharetribeConfigured = () => {
   const clientId = process.env.REACT_APP_SHARETRIBE_SDK_CLIENT_ID;
   const secret = process.env.SHARETRIBE_SDK_CLIENT_SECRET;
-  return (
-    Boolean(clientId) && clientId !== 'change-me' && Boolean(secret) && secret !== 'change-me'
-  );
+  return Boolean(clientId) && clientId !== 'change-me' && Boolean(secret) && secret !== 'change-me';
 };
 
 const ownListingsInStates = async (sdk, states) => {
@@ -764,6 +774,8 @@ exports.setAwayMode = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('awayMode', user.id.uuid);
   const away = req.body.away;
+  // Coming back from away reopens listings, so it takes the same mark as listing.
+  if (!away) assertMayList(user);
   const profile = user.attributes.profile || {};
   const undo = [];
 

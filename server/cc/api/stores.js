@@ -5,6 +5,7 @@
 const { getSdk } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
+const { hasSellerMark } = require('../auth/sellerMark');
 const { accentOf, emojiOf, isRemovedListing } = require('../listings/mapListing');
 const { assertWithinLimit } = require('./limits');
 
@@ -128,9 +129,9 @@ const defaultStore = (seller, missing = 'Not added yet') => {
 };
 
 /** Approved the same way Seller Hub is. Required here because sellers.js also requires this file. */
-const isApprovedSeller = (sdk, user) => require('./sellers').isSeller(sdk, user);
+const isApprovedSeller = user => require('./sellers').isSeller(user);
 
-/** The stores of everyone with a published listing. */
+/** The stores of every marked seller with a published listing. */
 const publicStores = async sdk => {
   const sellers = new Map();
   for (let page = 1; page <= MAX_LISTING_PAGES; page += 1) {
@@ -144,7 +145,7 @@ const publicStores = async sdk => {
       .filter(listing => !isRemovedListing(listing))
       .forEach(listing => {
         const author = authors.get(listing.relationships?.author?.data?.id?.uuid);
-        if (author) sellers.set(author.id.uuid, author);
+        if (author && hasSellerMark(author)) sellers.set(author.id.uuid, author);
       });
     if (page >= (response.data.meta?.totalPages || 1)) break;
   }
@@ -165,9 +166,13 @@ exports.list = async (req, res) => {
     return;
   }
   try {
-    const { sdk, user } = await requireUser(req, res);
+    const { user } = await requireUser(req, res);
+    if (!isApprovedSeller(user)) {
+      res.json({ stores: [] });
+      return;
+    }
     const saved = storesOf(user).map(store => toStore(store, user));
-    if (saved.length === 0 && (await isApprovedSeller(sdk, user))) {
+    if (saved.length === 0) {
       // Blank policies, so the store editor opens with empty fields.
       res.json({ stores: [defaultStore(user, '')] });
       return;
@@ -294,15 +299,18 @@ const applyStoreChanges = (current, body) => {
 exports.upsert = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('storeSave', user.id.uuid);
+  if (!isApprovedSeller(user)) {
+    throw httpError(
+      403,
+      'store-create-closed',
+      'Stores are set up after a seller application is approved.'
+    );
+  }
   const body = req.body || {};
   const id = req.params.id;
   const existing = storesOf(user);
   let current = existing.find(store => store.id === id);
-  const firstSave =
-    !current &&
-    existing.length === 0 &&
-    id === startingStoreId(user) &&
-    (await isApprovedSeller(sdk, user));
+  const firstSave = !current && existing.length === 0 && id === startingStoreId(user);
   if (firstSave) {
     const { name, handle, about } = defaultStore(user, '');
     current = { id, name, handle, about, policies: {}, collections: [] };
