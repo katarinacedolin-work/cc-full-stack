@@ -180,6 +180,7 @@ body.seller-locked .profile-nav-button { display: none; }
 .seller-card + .seller-card { margin-top: 14px; }
 .seller-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .seller-card-header-stack { flex-direction: column; align-items: flex-start; gap: 6px; }
+.recent-activity > p:last-child { margin: 0; }
 .seller-card-header h2 { font-size: 22px; margin-bottom: 4px; }
 .seller-card-header h3 { margin-bottom: 0; }
 .seller-dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch; }

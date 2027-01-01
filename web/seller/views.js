@@ -173,7 +173,7 @@ function sellerDashboardView() {
       <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Needs attention</div><h2>Keep momentum.</h2></div><button class="text-button" data-view="seller-orders">View orders ${icon("arrow")}</button></div>${dashboardAttention()}</section>
       <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Your storefront</div><h2>What buyers see.</h2></div><button class="text-button" data-view="seller-profile">Edit profile ${icon("arrow")}</button></div><div class="storefront-preview">${storefrontPreview(seller)}</div></section>
     </div>
-    <section class="seller-card recent-activity"><div class="seller-card-header"><div><div class="eyebrow">Recent activity</div><h2>Orders moving through your shop.</h2></div><button class="text-button" data-view="seller-analytics">See earnings ${icon("arrow")}</button></div><div class="recent-order-list">${data.sellerOrders.slice(0, 4).map(recentOrderRow).join("")}</div></section>`;
+    <section class="seller-card recent-activity"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Recent activity</div><h2>Orders moving through your shop.</h2></div><button class="text-button" data-view="seller-analytics">See earnings ${icon("arrow")}</button></div>${data.sellerOrders.length ? `<div class="recent-order-list">${data.sellerOrders.slice(0, 4).map(recentOrderRow).join("")}</div>` : `<p class="muted">No orders yet. New ones will show up here.</p>`}</section>`;
 }
 
 /* ---------- Listings ---------- */
