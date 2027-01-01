@@ -912,3 +912,11 @@
 /* Results in the New message popup. */
 .people-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .people-row strong { min-width: 0; overflow-wrap: anywhere; }
+/* On wide screens the card is taller and the photo bigger, trimming empty sky, so the building isn't lost in a corner. */
+@media (min-width: 900px) {
+  .today-card { height: clamp(260px, 24vw, 360px); }
+  .today-card-photo { top: auto; bottom: 0; height: 124%; }
+  .today-card-copy { align-self: start; padding: 32px; }
+  .today-kicker { font-size: 13px; }
+  .today-empty { font-size: 22px; }
+}
