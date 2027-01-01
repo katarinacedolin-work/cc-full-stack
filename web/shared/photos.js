@@ -17,7 +17,7 @@ const CARD_PHOTO_FILES = [
   'sdsu safe ride.png',
   'math & science learning center.png',
   'writing center.png',
-  'supplemental instruction.png',
+  'supplemental instruction.jpg',
   'career services.jpg',
   'a.s. food pantry.jpg',
   'basic needs center.jpg',
