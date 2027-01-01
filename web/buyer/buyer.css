@@ -203,6 +203,7 @@
 .listing-visual { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 195px; padding: 13px; overflow: hidden; }
 .card-photo { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
 .board-card-visual .card-photo[src*="prisma.png"] { object-position: center top; }
+.card-photo[src*="food%20pantry"] { object-position: center 12%; }
 .listing-visual.has-photo .visual-caption,
 .listing-visual.has-photo .agent-badge,
 .listing-visual.has-photo .school-badge { position: relative; z-index: 1; }

@@ -19,7 +19,7 @@ const CARD_PHOTO_FILES = [
   'writing center.png',
   'supplemental instruction.png',
   'career services.jpg',
-  'a.s. food pantry.png',
+  'a.s. food pantry.jpg',
   'basic needs center.png',
   'counseling & psychological services.jpg',
   'student health services.jpg',
