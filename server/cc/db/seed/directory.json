@@ -123,30 +123,6 @@
   ],
   "apartments": [
     {
-      "id": "apt-rive-blvd63",
-      "title": "The Rive",
-      "kicker": "BLVD63 · 6345 El Cajon Blvd · 92115",
-      "meta": "1, 2, 3 & 4 bedroom floor plans",
-      "price": "About $815–$1,630/mo",
-      "accent": "coral",
-      "emoji": "🏊",
-      "summary": "Fully furnished with in-unit washer and dryer, a shuttle to SDSU, and two pools. Some listings say utilities are included—confirm when you tour. One source shows a wider price range.",
-      "facts": [
-        [
-          "Where",
-          "6345 El Cajon Blvd, 92115"
-        ],
-        [
-          "Homes",
-          "Fully furnished · In-unit W/D"
-        ],
-        [
-          "Extras",
-          "SDSU shuttle · 2 pools"
-        ]
-      ]
-    },
-    {
       "id": "apt-college-view",
       "title": "College View",
       "kicker": "5420 55th St · 92115",
@@ -167,6 +143,30 @@
         [
           "Extras",
           "Pool · Fitness room · Lounge"
+        ]
+      ]
+    },
+    {
+      "id": "apt-rive-blvd63",
+      "title": "The Rive",
+      "kicker": "BLVD63 · 6345 El Cajon Blvd · 92115",
+      "meta": "1, 2, 3 & 4 bedroom floor plans",
+      "price": "About $815–$1,630/mo",
+      "accent": "coral",
+      "emoji": "🏊",
+      "summary": "Fully furnished with in-unit washer and dryer, a shuttle to SDSU, and two pools. Some listings say utilities are included—confirm when you tour. One source shows a wider price range.",
+      "facts": [
+        [
+          "Where",
+          "6345 El Cajon Blvd, 92115"
+        ],
+        [
+          "Homes",
+          "Fully furnished · In-unit W/D"
+        ],
+        [
+          "Extras",
+          "SDSU shuttle · 2 pools"
         ]
       ]
     },
