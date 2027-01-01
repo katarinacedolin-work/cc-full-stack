@@ -138,7 +138,9 @@ function dashboardAttention() {
 function storefrontPreview(seller) {
   const listings = myListings().filter((listing) => listingStatus(listing) === "active").slice(0, 2);
   const rows = listings.map((listing) => `<button type="button" class="storefront-listing" data-action="seller-preview-listing" data-id="${listing.id}">${listingThumb(listing)}<span class="attention-copy"><strong>${escapeHtml(listing.title)}</strong><span class="muted small">${money(listing.price)} · ${listing.kind === "service" ? "Book" : listing.kind === "ticket" ? "Tickets" : "Shop"}</span></span></button>`).join("");
-  return `<button type="button" class="storefront-seller" data-action="seller-preview-profile">${personMark("span", "seller-avatar dash-avatar", seller.initials, seller.id)}<span class="attention-copy"><strong>${escapeHtml(seller.name)}</strong><span class="storefront-handle"><span class="muted small">${escapeHtml(seller.handle)}</span>${studentVerifiedPill()}</span><span class="storefront-bio">${escapeHtml(seller.bio)}</span></span></button>${rows}`;
+  /* With nothing listed yet, say so here instead of leaving the card half blank. */
+  const listed = rows || `<div class="empty-state seller-empty"><div class="empty-shape">${icon("plus", 26)}</div><h3>No listings yet.</h3><p class="muted">Your services and products will show up here.</p><button type="button" class="primary-button" data-view="seller-new">${icon("plus")} New listing</button></div>`;
+  return `<button type="button" class="storefront-seller" data-action="seller-preview-profile">${personMark("span", "seller-avatar dash-avatar", seller.initials, seller.id)}<span class="attention-copy"><strong>${escapeHtml(seller.name)}</strong><span class="storefront-handle"><span class="muted small">${escapeHtml(seller.handle)}</span>${studentVerifiedPill()}</span><span class="storefront-bio">${escapeHtml(seller.bio)}</span></span></button>${listed}`;
 }
 
 function recentOrderRow(order) {
@@ -165,7 +167,7 @@ function sellerDashboardView() {
   return `${sellerHeader({ title: `${greeting}, ${escapeHtml(firstName(seller.name))}.`, sub: "Your storefront is live. Here is what needs your attention today.", actions: `<button class="primary-button" data-view="seller-scan">${icon("ticket")} Scan at the door</button>` })}
     <div class="snapshot-grid">
       ${snapshotCard({ tone: "coral", label: "This month", value: `$${formatNumber(month.earnings)}`, delta: { direction: change >= 0 ? "up" : "down", value: Math.abs(change) }, hint: "from last month" })}
-      ${snapshotCard({ tone: "lilac", label: "Active listings", value: String(active.length), hint: `${plural(kinds.length, "type", "types")}: ${escapeHtml(kinds.join(" + "))}` })}
+      ${snapshotCard({ tone: "lilac", label: "Active listings", value: String(active.length), hint: kinds.length ? `${plural(kinds.length, "type", "types")}: ${escapeHtml(kinds.join(" + "))}` : "Nothing listed yet" })}
       ${snapshotCard({ tone: "butter", label: "Completed", value: String(data.sellerOrders.filter((order) => order.status === "completed").length), hint: "All-time transactions" })}
       ${snapshotCard({ tone: "mint", label: "Response time", value: RESPONSE_GOALS[seller.response] || "Not set", hint: seller.response ? `Usually replies in ${escapeHtml(seller.response)}` : "Set a goal in your profile" })}
     </div>

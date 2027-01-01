@@ -186,7 +186,9 @@ body.seller-locked .profile-nav-button { display: none; }
 .seller-dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch; }
 /* Each card reads top to bottom: heading, link, then its contents across the full width. */
 .seller-dash-grid > .seller-card { display: flex; flex-direction: column; align-items: stretch; margin-top: 0; }
-.seller-dash-grid .storefront-preview { align-content: start; }
+.seller-dash-grid .storefront-preview { flex: 1; display: flex; flex-direction: column; }
+.seller-dash-grid .storefront-preview > .empty-state { flex: 1; }
+.seller-dash-grid .empty-state { align-content: center; }
 .seller-dash-grid > .seller-card > .empty-state { flex: 1; }
 .dash-attention { background: var(--warm-white); }
 .storefront-preview { display: grid; gap: 10px; }
