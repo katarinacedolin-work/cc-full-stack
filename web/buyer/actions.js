@@ -534,14 +534,18 @@ const DEEP_LINKS = {
   housing: (id) => setView("housing", { selectedHousingId: id, editingBoardPostId: null }),
   agent: (id) => setView("housing", { selectedAgentId: id }),
   apartment: (id) => setView("housing", { selectedApartmentId: id }),
-  "school-service": (id) => setView("school-service", { selectedSchoolServiceId: id })
+  "school-service": (id) => setView("school-service", { selectedSchoolServiceId: id }),
+  page: (name) => { if (LINKABLE_PAGES.includes(name)) navigate(name); }
 };
 
 function openDeepLink() {
   const [, kind, id] = location.hash.match(/^#\/([\w-]+)\/([\w-]+)$/) || [];
   /* Signed-out visitors keep the link. It opens after they sign in and the page reloads. */
   if (!DEEP_LINKS[kind] || !isSignedIn()) return;
-  history.replaceState(null, "", location.pathname);
+  /* Back and Forward between pages this visit has already drawn are handled by popstate. */
+  if (history.state?.visit === historyVisit) return;
+  /* The browser already has an entry for this address, so the page takes it over. */
+  historyReplaceNext = true;
   run(DEEP_LINKS[kind], id);
 }
 

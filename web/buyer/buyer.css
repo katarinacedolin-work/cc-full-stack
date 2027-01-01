@@ -69,6 +69,7 @@
   letter-spacing: -.03em;
   line-height: 1.2;
 }
+.today-empty { margin: 0; color: #6d7b88; font-size: 15px; font-weight: 500; }
 .today-event-place { color: #6d7b88; font-size: 13px; font-weight: 500; }
 .today-card-photo {
   display: block;

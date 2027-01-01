@@ -343,6 +343,9 @@ async function start() {
     document.querySelector("#app-main").innerHTML = `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Campus Connect could not load.</h3><p class="muted">${escapeHtml(error.message)}</p><button class="primary-button" data-action="reload">Try again</button></div>`;
     return;
   }
+  /* The first page needs an entry too, so Back can return to it. An address with a link in it is
+     left for openDeepLink. */
+  if (isSignedIn() && !location.hash) recordHistory(state.view);
   render();
   document.dispatchEvent(new CustomEvent("app:ready"));
 }

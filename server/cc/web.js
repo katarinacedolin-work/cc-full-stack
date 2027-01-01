@@ -223,10 +223,7 @@ const assets = express.static(webDir, { index: false });
 app.use((req, res, next) => (ASSET_FILE.test(req.path) ? assets(req, res, next) : next()));
 
 app.use((req, res) => {
-  res
-    .status(404)
-    .type('text')
-    .send('Page not found.');
+  res.status(404).sendFile(path.join(webDir, '404.html'));
 });
 
 // If Sentry is set up, errors are sent there.

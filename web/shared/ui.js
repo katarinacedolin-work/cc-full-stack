@@ -28,10 +28,98 @@ async function run(handler, ...args) {
 /* ---------- Moving around ---------- */
 
 function setView(view, extra = {}) {
+  const from = state.view;
   Object.assign(state, extra, { view });
+  recordHistory(from);
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+/*
+ * Browser history. Each page someone opens gets its own entry, so Back and Forward move inside the
+ * app, and pages that can be linked to get an address (#/page/shop, #/listing/<id>).
+ */
+
+/** Buyer pages that can be opened from their address alone. */
+const LINKABLE_PAGES = ["book", "shop", "jobs", "housing", "tickets", "inbox", "you", "settings", "search"];
+/** Forms and payment steps are never returned to: Back skips past them once they are left. */
+const ONE_WAY_VIEWS = ["checkout", "seller-new", "seller-listing-edit", "seller-store-edit"];
+/** What identifies the page on screen, and so what Back has to put back. */
+const HISTORY_KEYS = [
+  "selectedListingId", "detailReturn", "selectedSellerId", "selectedStoreId", "storeReturn",
+  "selectedSchoolServiceId", "schoolServiceReturn", "selectedOrderId", "selectedJobId",
+  "selectedCampusJobId", "selectedHousingId", "selectedAgentId", "selectedApartmentId",
+  "booking", "quantity", "category", "query"
+];
+
+/* Entries are kept in memory. After a reload only the address is left. */
+const historyVisit = Math.random().toString(36).slice(2);
+const historyEntries = [];
+let historyIndex = -1;
+let historyReplaceNext = false;
+
+function pageAddress() {
+  const detail = {
+    listing: ["listing", state.selectedListingId],
+    store: ["store", state.selectedStoreId],
+    seller: ["seller", state.selectedSellerId],
+    "school-service": ["school-service", state.selectedSchoolServiceId],
+    jobs: state.selectedJobId ? ["job", state.selectedJobId] : ["campus-job", state.selectedCampusJobId],
+    housing: state.selectedHousingId
+      ? ["housing", state.selectedHousingId]
+      : state.selectedAgentId
+        ? ["agent", state.selectedAgentId]
+        : ["apartment", state.selectedApartmentId]
+  }[state.view];
+  const base = location.pathname;
+  if (IS_SELLER) return base;
+  if (detail && detail[1]) return `${base}#/${detail[0]}/${detail[1]}`;
+  return LINKABLE_PAGES.includes(state.view) ? `${base}#/page/${state.view}` : base;
+}
+
+function pageSnapshot() {
+  const snapshot = { view: state.view };
+  HISTORY_KEYS.forEach((key) => { snapshot[key] = state[key]; });
+  snapshot.sellerOrderId = state.seller.selectedOrderId;
+  return snapshot;
+}
+
+/** Notes the page that is about to be drawn. `from` is the view being left. */
+function recordHistory(from) {
+  if (AUTH_VIEW_NAMES.includes(state.view)) return;
+  const snapshot = pageSnapshot();
+  const current = historyEntries[historyIndex];
+  const samePage = current && ["view", "selectedOrderId", "sellerOrderId"].every((key) => current[key] === snapshot[key])
+    && current.address === pageAddress();
+  const replace = historyIndex < 0 || historyReplaceNext || samePage
+    || (ONE_WAY_VIEWS.includes(from) && from !== state.view);
+  /* A typed address is already a new entry in the browser, so it gets its own place here too. */
+  const typed = historyReplaceNext && historyIndex >= 0 && history.state?.visit !== historyVisit;
+  historyReplaceNext = false;
+  if (!replace || typed) historyIndex += 1;
+  if (historyIndex < 0) historyIndex = 0;
+  snapshot.address = pageAddress();
+  historyEntries[historyIndex] = snapshot;
+  /* A new page drops whatever was ahead of this one. */
+  if (!replace) historyEntries.length = historyIndex + 1;
+  history[replace ? "replaceState" : "pushState"]({ visit: historyVisit, index: historyIndex }, "", snapshot.address);
+}
+
+window.addEventListener("popstate", (event) => {
+  if (!isSignedIn()) return;
+  const saved = event.state?.visit === historyVisit ? historyEntries[event.state.index] : null;
+  /* No saved entry means a typed address, or one from before a reload. openDeepLink reads those. */
+  if (!saved && location.hash) return;
+  /* Forward onto a payment step or editor that was left goes back to where it was. */
+  if (saved && ONE_WAY_VIEWS.includes(saved.view)) return history.back();
+  closeModal();
+  const { view, address, sellerOrderId, ...selection } = saved || { view: HOME_VIEW, sellerOrderId: null };
+  if (saved) historyIndex = event.state.index;
+  Object.assign(state, NAVIGATION_DEFAULTS, selection, { view, notificationsOpen: false });
+  state.seller.selectedOrderId = sellerOrderId;
+  render();
+  window.scrollTo({ top: 0 });
+});
 
 /** Fetches the named parts of `data` again, then redraws. */
 async function refresh(...keys) {

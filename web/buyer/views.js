@@ -159,22 +159,16 @@ function homeListingMeta(listing) {
   return `${kind} · ${homePriceLabel(listing)}`;
 }
 
-/** Campus events for the Today at SDSU card. Live tickets come first; sample rows fill an empty board. */
+/** Campus events for the Today at SDSU card, from live ticket listings only. */
 function campusTodayEvents() {
   const tickets = allListings().filter((listing) => listing.kind === "ticket").slice(0, 2);
-  if (tickets.length) {
-    return tickets.map((listing, index) => ({
-      listingId: listing.id,
-      when: listing.time || listing.availability || listing.date || "Today",
-      title: listing.title,
-      place: listing.location || listing.meeting || "",
-      tone: index === 0 ? "now" : "later",
-    }));
-  }
-  return [
-    { listingId: "", when: "8 PM – 2 AM", title: "Edikted Pop Up", place: "Montezuma Hall", tone: "now" },
-    { listingId: "", when: "5 PM – 9 PM", title: "Delta Gamma Fundraiser", place: "Love Library Plaza", tone: "later" },
-  ];
+  return tickets.map((listing, index) => ({
+    listingId: listing.id,
+    when: listing.time || listing.availability || listing.date || "Today",
+    title: listing.title,
+    place: listing.location || listing.meeting || "",
+    tone: index === 0 ? "now" : "later",
+  }));
 }
 
 function todayEventRow(event) {
@@ -192,7 +186,7 @@ function todayAtSdsuCard() {
   return `<section class="today-card" aria-label="What's happening on campus today">
     <div class="today-card-copy">
       <div class="today-kicker">Today at SDSU</div>
-      <div class="today-events">${campusTodayEvents().map(todayEventRow).join("")}</div>
+      <div class="today-events">${campusTodayEvents().map(todayEventRow).join("") || `<p class="today-empty">Nothing on campus today</p>`}</div>
     </div>
     <img class="today-card-photo" src="photos/sdsu-today.png" alt="" />
   </section>`;
@@ -1339,7 +1333,7 @@ Object.assign(VIEWS, {
 
 /** Views without a navigation button of their own highlight one of these instead. */
 Object.assign(NAV_PARENTS, {
-  search: "home",
+  search: () => "",
   settings: "you",
   "school-service": () => (["search", "home"].includes(state.schoolServiceReturn) ? "home" : "book")
 });

@@ -4,7 +4,7 @@
  *
  * Example: "https://forms.gle/your-form-id"
  */
-const SELLER_APPLICATION_FORM_URL = "";
+const SELLER_APPLICATION_FORM_URL = "https://forms.gle/rG678dftFsP7yWuE6";
 
 /** The seller application form URL, or an empty string until it is pasted in. */
 function sellerApplicationUrl() {
