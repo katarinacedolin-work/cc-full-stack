@@ -184,12 +184,10 @@ body.seller-locked .profile-nav-button { display: none; }
 .seller-card-header h2 { font-size: 22px; margin-bottom: 4px; }
 .seller-card-header h3 { margin-bottom: 0; }
 .seller-dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch; }
-.seller-dash-grid > .seller-card { display: flex; flex-direction: row; align-items: stretch; height: 100%; margin-top: 0; }
-.seller-dash-grid .attention-list,
-.seller-dash-grid .storefront-preview { flex: 1; grid-template-rows: repeat(3, minmax(0, 1fr)); }
-.seller-dash-grid .attention-row,
-.seller-dash-grid .storefront-seller,
-.seller-dash-grid .storefront-listing { height: 100%; }
+/* Each card reads top to bottom: heading, link, then its contents across the full width. */
+.seller-dash-grid > .seller-card { display: flex; flex-direction: column; align-items: stretch; margin-top: 0; }
+.seller-dash-grid .storefront-preview { align-content: start; }
+.seller-dash-grid > .seller-card > .empty-state { flex: 1; }
 .dash-attention { background: var(--warm-white); }
 .storefront-preview { display: grid; gap: 10px; }
 .storefront-seller, .storefront-listing, .recent-order {
@@ -769,9 +767,6 @@ body[data-mode="seller"] .availability-layout > .seller-card { display: flex; fl
   .kpi-grid, .snapshot-grid { grid-template-columns: 1fr 1fr; }
   .trust-banner { align-items: flex-start; flex-direction: column; }
   .seller-dash-grid, .editor-layout, .order-layout, .analytics-grid { grid-template-columns: 1fr; }
-  .seller-dash-grid > .seller-card { flex-direction: column; height: auto; }
-  .seller-dash-grid .attention-list, .seller-dash-grid .storefront-preview { grid-template-rows: none; }
-  .seller-dash-grid .attention-row, .seller-dash-grid .storefront-seller, .seller-dash-grid .storefront-listing { height: auto; }
   .seller-table-head { display: none; }
   .seller-row, .seller-row-button { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; }
   .seller-row .cell { display: flex; flex-direction: column; gap: 2px; }
