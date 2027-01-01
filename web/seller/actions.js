@@ -697,3 +697,9 @@ if (IS_SELLER) {
   });
 
 }
+
+// On phones the filter pills are a dropdown; choosing an option presses the matching pill.
+document.addEventListener("change", (event) => {
+  if (!event.target.matches(".tab-select")) return;
+  event.target.nextElementSibling.querySelector(`[data-tab="${event.target.value}"]`)?.click();
+});

@@ -82,7 +82,8 @@ function kpiCard({ label, value, delta = null, hint = "", iconName = "chart" }) 
 }
 
 function tabBar(tabs, active, action, toned = false) {
-  return `<div class="tab-bar${toned ? " tab-bar-toned" : ""}" role="tablist">${tabs.map((tab) => `<button type="button" role="tab" class="tab-bar-item ${toned ? `tab-tone-${tab.id}` : ""} ${tab.id === active ? "active" : ""}" aria-selected="${tab.id === active}" data-action="${action}" data-tab="${tab.id}">${escapeHtml(tab.label)}${tab.count != null ? `<span class="tab-count">${tab.count}</span>` : ""}</button>`).join("")}</div>`;
+  const options = tabs.map((tab) => `<option value="${tab.id}" ${tab.id === active ? "selected" : ""}>${escapeHtml(tab.label)}${tab.count != null ? ` (${tab.count})` : ""}</option>`).join("");
+  return `<select class="tab-select" aria-label="Filter">${options}</select><div class="tab-bar${toned ? " tab-bar-toned" : ""}" role="tablist">${tabs.map((tab) => `<button type="button" role="tab" class="tab-bar-item ${toned ? `tab-tone-${tab.id}` : ""} ${tab.id === active ? "active" : ""}" aria-selected="${tab.id === active}" data-action="${action}" data-tab="${tab.id}">${escapeHtml(tab.label)}${tab.count != null ? `<span class="tab-count">${tab.count}</span>` : ""}</button>`).join("")}</div>`;
 }
 
 function sellerHeader({ eyebrow, title, sub = "", actions = "", back = null }) {
