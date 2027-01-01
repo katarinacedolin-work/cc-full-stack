@@ -14,7 +14,7 @@ const STORE_PHOTOS = {};
 /* Card covers in photos/cards/, keyed by title (filename without extension). */
 const CARD_PHOTO_FILES = [
   'free professional headshots.jpg',
-  'sdsu safe ride.png',
+  'sdsu safe ride.jpg',
   'math & science learning center.jpg',
   'writing center.jpg',
   'supplemental instruction.jpg',
