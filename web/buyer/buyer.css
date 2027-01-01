@@ -537,6 +537,8 @@
 .store-card-logo.butter, .store-hero-logo.butter, .store-logo-small.butter { background: #fff6d4; }
 .store-card-logo.sky, .store-hero-logo.sky, .store-logo-small.sky { background: #e3f5ff; }
 .store-card-logo.mint, .store-hero-logo.mint, .store-logo-small.mint { background: #e8f8ef; }
+/* With no profile picture, the box shows initials like the account button does. */
+.store-hero-logo:not(.has-photo) { background: var(--cobalt); color: #fff; font-size: 34px; font-weight: 900; }
 
 .store-hero { overflow: hidden; border: 1px solid var(--line); border-radius: 25px; background: #fff; }
 .store-hero-banner { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 170px; padding: 0 32px; overflow: hidden; }
