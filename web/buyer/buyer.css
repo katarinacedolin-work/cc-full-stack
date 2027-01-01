@@ -184,6 +184,10 @@
 .section-browse-main.section { margin-top: 0; }
 .section-header.section-browse-main { margin-top: 16px; margin-bottom: 14px; }
 .section-header-shelf { align-items: center; margin-bottom: 14px; }
+.section-header.student-posts-header { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; }
+.student-posts-header h2 { min-width: 0; }
+.student-posts-header > .primary-button { flex: 0 0 auto; margin-left: auto; min-height: 44px; padding: 0 14px; white-space: nowrap; }
+@media (max-width: 420px) { .student-posts-header h2 { font-size: 20px; } .student-posts-header > .primary-button { font-size: 13px; } }
 .section-header-shelf h2 { font-size: clamp(22px, 2.4vw, 30px); }
 .home-scroll-row { display: flex; flex-wrap: nowrap; gap: 14px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: #d4d3cd transparent; -webkit-overflow-scrolling: touch; }
 .home-scroll-row::-webkit-scrollbar { height: 6px; }
@@ -792,7 +796,7 @@
   .price { font-size: 16px; }
   .rating { font-size: 10px; }
   .browse-header { align-items: flex-start; flex-direction: column; }
-  .browse-header > [data-action="toggle-job-form"], .browse-header > [data-action="toggle-housing-form"] { align-self: flex-end; }
+  .browse-header > [data-action="toggle-job-form"] { align-self: flex-end; }
   .browse-controls { width: 100%; justify-content: space-between; }
   .browse-controls .segmented { flex: 1; }
   .browse-controls .segment { flex: 1; }

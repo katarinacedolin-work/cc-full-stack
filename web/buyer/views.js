@@ -1036,11 +1036,12 @@ function housingView() {
   if (agent) return agentInquiryDetail(agent);
   const building = data.apartments.find((entry) => entry.id === state.selectedApartmentId);
   if (building) return apartmentDetail(building);
-  return `<div class="browse-header"><div><div class="eyebrow">Near SDSU</div><h1>Housing & subleases</h1></div><button class="primary-button" data-action="toggle-housing-form">${state.housingFormOpen ? "Close" : "Post a place"} ${state.housingFormOpen ? "" : icon("plus")}</button></div>
-    ${state.housingFormOpen ? housingPostForm() : ""}
+  return `<div class="browse-header"><div><div class="eyebrow">Near SDSU</div><h1>Housing & subleases</h1></div></div>
     ${realEstateAgentSection()}
     ${apartmentSection()}
-    <section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Posted by students</h2></div>${homes.length
+    <section class="section section-home-shelf"><div class="section-header section-header-shelf student-posts-header"><h2>Posted by students</h2><button class="primary-button" data-action="toggle-housing-form">${state.housingFormOpen ? "Close" : `Post a place ${icon("plus")}`}</button></div>
+    ${state.housingFormOpen ? housingPostForm() : ""}
+    ${homes.length
       ? `<div class="board-grid">${homes.map((home) => contentBoardCard(home, "open-housing")).join("")}</div>`
       : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No rooms or subleases posted yet.</h3><p class="muted">Have a room to fill? Post it and other students can message you.</p></div>`}</section>`;
 }
