@@ -417,15 +417,23 @@ exports.availability = async (req, res) => {
 };
 
 /**
+ * A student can list once they have a store, or once the team has set `seller` on their user page in
+ * Console (users can't write their own metadata). Such a listing is simply not in a store.
+ */
+const assertMayList = user => {
+  if (user.attributes?.profile?.metadata?.seller === true) return;
+  if (storeIdsOf(user).length > 0) return;
+  throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
+};
+
+/**
  * POST /api/cc/listings
  * Body: Campus Connect listing fields. draft: true keeps it unpublished.
  */
 exports.create = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('listingCreate', user.id.uuid);
-  if (!storeIdsOf(user).length) {
-    throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
-  }
+  assertMayList(user);
   const fields = withEventStart(req.body || {});
   assertTitle(fields.title);
   assertDescription(fields.description);
@@ -596,9 +604,7 @@ exports.update = async (req, res) => {
 exports.duplicate = async (req, res) => {
   const { sdk, user } = await requireUser(req, res);
   assertWithinLimit('listingDuplicate', user.id.uuid);
-  if (!storeIdsOf(user).length) {
-    throw httpError(403, 'store-required', 'Apply to sell before listing anything.');
-  }
+  assertMayList(user);
   const response = await sdk.ownListings.show({
     id: asUuid(req.params.id),
     ...LISTING_INCLUDE,
