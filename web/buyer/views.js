@@ -60,10 +60,9 @@ function ticketPriceLabel(amount) {
 
 function ticketListingCard(listing) {
   const blurb = listing.summary || listing.description;
-  const figure = `<span class="board-card-emoji" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`;
   return `<article class="board-card ticket-card">
     <button type="button" class="board-card-button" data-action="open-listing" data-id="${listing.id}">
-      ${framedMedia("span", `board-card-visual ${accentClass(listing.accent)}`, listing.title, figure)}
+      ${framedMedia("span", `board-card-visual ${accentClass(listing.accent)}`, listing.title)}
       <span class="board-card-body">
         <span class="board-card-kicker">${escapeHtml(ticketHost(listing))}</span>
         <span class="board-card-title">${escapeHtml(listing.title)}</span>
@@ -88,8 +87,7 @@ function listingCardMetaHtml(listing) {
 }
 
 function listingVisual(listing, detail = false) {
-  const figure = `<span class="detail-figure" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`;
-  if (detail) return framedMedia("div", `detail-visual ${accentClass(listing.accent)}`, listing.title, figure);
+  if (detail) return framedMedia("div", `detail-visual ${accentClass(listing.accent)}`, listing.title);
   const caption = listing.kind === "service" ? listingCertificationLabel(listing) : listingConditionLabel(listing);
   const captionHtml = caption ? `<span class="visual-caption">${escapeHtml(caption)}</span>` : "";
   return framedMedia("div", `listing-visual ${accentClass(listing.accent)}`, listing.title, "", { after: captionHtml });
@@ -198,7 +196,7 @@ function todayAtSdsuCard() {
 function homePopularCard(listing) {
   return `<article class="home-popular-card">
     <button type="button" class="home-popular-button" data-action="open-listing" data-id="${listing.id}">
-      ${framedMedia("div", `home-popular-visual ${accentClass(listing.accent)}`, listing.title, `<span class="visual-figure" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`)}
+      ${framedMedia("div", `home-popular-visual ${accentClass(listing.accent)}`, listing.title, "")}
       <div class="home-popular-title">${escapeHtml(listing.title)}</div>
       <div class="home-popular-meta">${escapeHtml(homeListingMeta(listing))}</div>
       <div class="home-popular-rating">${icon("star", 13)} ${escapeHtml(listing.rating)} <span class="muted">(${escapeHtml(listing.reviews)})</span></div>
@@ -209,7 +207,7 @@ function homePopularCard(listing) {
 function homeRecommendedRow(listing) {
   return `<article class="home-recommended-row">
     <button type="button" class="home-recommended-button" data-action="open-listing" data-id="${listing.id}">
-      ${framedMedia("div", `home-recommended-thumb ${accentClass(listing.accent)}`, listing.title, `<span class="visual-figure" aria-hidden="true">${emojiHtml(listing.emoji)}</span>`)}
+      ${framedMedia("div", `home-recommended-thumb ${accentClass(listing.accent)}`, listing.title, "")}
       <span class="home-recommended-copy">
         <span class="home-recommended-title">${escapeHtml(listing.title)}</span>
         <span class="home-recommended-meta">${escapeHtml(homeListingMeta(listing))}</span>
@@ -246,7 +244,7 @@ function matchingSchoolServices() {
 function schoolServiceCard(service) {
   return `<article class="school-service-card">
     <button type="button" class="school-service-button" data-action="open-school-service" data-id="${escapeHtml(service.id)}">
-      ${framedMedia("div", `listing-visual ${accentClass(service.accent)}`, service.title, `<span class="visual-figure" aria-hidden="true">${emojiHtml(service.emoji)}</span>`, { after: schoolBadgeHtml(), image: service.image })}
+      ${framedMedia("div", `listing-visual ${accentClass(service.accent)}`, service.title, "", { after: schoolBadgeHtml(), image: service.image })}
       <div class="school-service-body">
         <div class="listing-title">${escapeHtml(service.title)}</div>
         <div class="listing-meta-line muted small">${escapeHtml(service.hours)}</div>
@@ -267,7 +265,7 @@ function schoolServiceDetailView(service) {
     : "";
   return `<div class="page-top-row"><button class="back-button" data-action="back-from-school-service">${icon("chevron-left")} Back to ${backLabel}</button><div class="button-row"><button class="ghost-button" data-action="share" data-path="school-service/${service.id}">${icon("share")} Share</button></div></div>
     <div class="detail-layout">
-      <div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(service.accent)}`, service.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(service.emoji)}</span>`, { before: schoolBadgeHtml(), image: service.image })}</div>
+      <div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(service.accent)}`, service.title, "", { before: schoolBadgeHtml(), image: service.image })}</div>
       <div class="detail-copy">
         <div class="eyebrow">${escapeHtml(service.category)} · School-provided service</div>
         <h1>${escapeHtml(service.title)}</h1>
@@ -461,7 +459,7 @@ function checkoutView(listing) {
         <div class="step"><span class="step-number">4</span><div><strong>Card</strong><div id="stripe-card-element" class="stripe-card-element"></div><p class="muted small" id="stripe-card-errors" role="alert"></p></div></div>
       </div>
       <div class="button-row stretch"><button class="primary-button" data-action="confirm-order" data-id="${listing.id}">Pay ${money(total)} ${icon("arrow")}</button><button class="ghost-button" data-action="open-help">Questions about this order?</button></div>
-    </section><aside class="summary-card"><div class="summary-visual">${cardThumb(listing.title, listing.accent, listing.emoji)}<div><strong>${escapeHtml(listing.title)}</strong><div class="small muted">${escapeHtml(ticket ? ticketSchedule(listing) : listing.seller)}</div></div></div><div class="summary-line"><span>${ticket ? "Ticket" : service ? "Service" : `Item × ${quantity}`}</span><strong>${money(total)}</strong></div><div class="summary-line total"><span>Total</span><strong>${money(total)}</strong></div><p class="checkout-disclaimer">You pay the listed price. Campus Connect's fee comes out of the seller's payout.</p></aside></div>`;
+    </section><aside class="summary-card"><div class="summary-visual">${cardThumb(listing.title, listing.accent)}<div><strong>${escapeHtml(listing.title)}</strong><div class="small muted">${escapeHtml(ticket ? ticketSchedule(listing) : listing.seller)}</div></div></div><div class="summary-line"><span>${ticket ? "Ticket" : service ? "Service" : `Item × ${quantity}`}</span><strong>${money(total)}</strong></div><div class="summary-line total"><span>Total</span><strong>${money(total)}</strong></div><p class="checkout-disclaimer">You pay the listed price. Campus Connect's fee comes out of the seller's payout.</p></aside></div>`;
 }
 
 /** Where a ticket order stands for the buyer: "pending" | "valid" | "used" | "ended" | "cancelled". */
@@ -630,7 +628,7 @@ function sellerView(seller) {
     <section class="section" style="margin-top: 28px"><p class="lede">${escapeHtml(seller.bio)}</p></section>
     ${sellerStores.length ? `<section class="section seller-stores"><div class="section-header section-header-shelf"><h2>${sellerStores.length === 1 ? "Store" : "Stores"} by ${escapeHtml(firstName(seller.name))}</h2></div><div class="store-grid">${sellerStores.map(storeCard).join("")}</div></section>` : ""}
     <div class="seller-tabs"><button class="seller-tab active">All listings (${listings.length})</button></div>
-    ${listings.length ? `<div class="listing-grid">${listings.map(listingCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">✦</div><h3>Listings are on the way.</h3><p class="muted">This seller is getting their storefront ready.</p></div>`}`;
+    ${listings.length ? `<div class="listing-grid">${listings.map(listingCard).join("")}</div>` : `<div class="empty-state"><div class="empty-shape">${icon("store", 26)}</div><h3>Listings are on the way.</h3><p class="muted">This seller is getting their storefront ready.</p></div>`}`;
 }
 
 function openSellerReviewsModal(seller) {
@@ -644,10 +642,6 @@ function openSellerReviewsModal(seller) {
 function storeKindChips(store) {
   const kinds = storeKinds(store);
   return `${kinds.has("service") ? `<span class="store-kind-chip">${icon("calendar", 13)} Services</span>` : ""}${kinds.has("product") ? `<span class="store-kind-chip">${icon("bag", 13)} Products</span>` : ""}${kinds.has("ticket") ? `<span class="store-kind-chip">${icon("ticket", 13)} Tickets</span>` : ""}`;
-}
-
-function storePreviewEmojis(store, count = 3) {
-  return storeListings(store).slice(0, count).map((listing) => `<span>${emojiHtml(listing.emoji)}</span>`).join("");
 }
 
 function storeCard(store) {
@@ -694,7 +688,7 @@ function storeReviewsTab(store) {
   const reviewRows = (store.reviewsSample || []).map((review) => {
     const listing = getListing(review.listingId);
     const stars = Math.min(5, Math.max(0, Math.round(Number(review.rating)) || 0));
-    return `<article class="store-review"><div class="store-review-top"><strong>${escapeHtml(review.author)}</strong><span class="store-review-stars" aria-label="${stars} out of 5 stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<button type="button" class="store-review-listing" data-action="open-listing" data-id="${listing.id}"><span aria-hidden="true">${emojiHtml(listing.emoji)}</span> ${escapeHtml(listing.title)} ${icon("chevron-right", 14)}</button>` : ""}</article>`;
+    return `<article class="store-review"><div class="store-review-top"><strong>${escapeHtml(review.author)}</strong><span class="store-review-stars" aria-label="${stars} out of 5 stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<button type="button" class="store-review-listing" data-action="open-listing" data-id="${listing.id}"><span aria-hidden="true"></span> ${escapeHtml(listing.title)} ${icon("chevron-right", 14)}</button>` : ""}</article>`;
   }).join("");
   return `<div class="store-reviews">
     <div class="store-review-summary"><div class="store-review-score">${escapeHtml(store.rating)}</div><div><div class="store-review-stars large">★★★★★</div><p class="muted small" style="margin:4px 0 0">${escapeHtml(store.reviews)} reviews · every review is tied to a completed booking or pickup</p></div></div>
@@ -735,7 +729,7 @@ function storeView(store) {
   const backLabel = state.storeReturn === "housing" ? "Housing" : "Stores";
   return `<div class="page-top-row"><button class="back-button" data-action="back-from-store">${icon("chevron-left")} Back to ${backLabel}</button><button class="ghost-button" data-action="share" data-path="store/${store.id}">${icon("share")} Share store</button></div>
     <section class="store-hero">
-      <div class="${storeBannerClass(store, "store-hero-banner")}">${storeBannerContents(store, `<span class="store-hero-previews" aria-hidden="true">${storePreviewEmojis(store, 4)}</span>`)}</div>
+      <div class="${storeBannerClass(store, "store-hero-banner")}">${storeBannerContents(store)}</div>
       <div class="store-hero-body">
         ${personMark("div", `store-hero-logo ${accentClass(store.accent)}`, seller.initials, seller.id, `aria-hidden="true"`)}
         <div class="store-hero-info">
@@ -786,9 +780,8 @@ function storesView() {
 /* ---------- Job Board and Housing ---------- */
 
 function contentBoardCard(item, action, { picture = true } = {}) {
-  const figure = `<span class="board-card-emoji" aria-hidden="true">${emojiHtml(item.emoji)}</span>`;
   const visual = picture
-    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, figure, { image: item.image || "" })
+    ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, "", { image: item.image || "" })
     : "";
   const face = `${visual}
       <span class="board-card-body">
@@ -813,7 +806,7 @@ function boardInquiryDetail(kind, item) {
     ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>${job ? "More jobs" : "More places"}</h2>${backButton(`Back to ${backLabel} ${icon("arrow")}`, "text-button")}</div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, job ? "open-job" : "open-housing", { picture: !job })).join("")}</div></section>`
     : "";
   return `<div class="page-top-row">${backButton(`${icon("chevron-left")} Back to ${backLabel}`, "back-button")}<div class="button-row"><button class="ghost-button" data-action="share" data-path="${kind}/${item.id}">${icon("share")} Share</button></div></div>
-    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(item.emoji)}</span>`, { image: item.image || "" })}</div>`}
+    <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, "", { image: item.image || "" })}</div>`}
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
         <div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
@@ -978,7 +971,7 @@ function apartmentDetail(building) {
     ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>More buildings</h2><button class="text-button" data-action="close-board-item">Back to Housing ${icon("arrow")}</button></div><div class="home-scroll-row listing-scroll-row">${others.map((entry) => contentBoardCard(entry, "open-apartment")).join("")}</div></section>`
     : "";
   return `<div class="page-top-row"><button class="back-button" data-action="close-board-item">${icon("chevron-left")} Back to Housing</button><div class="button-row"><button class="ghost-button" data-action="share" data-path="apartment/${building.id}">${icon("share")} Share</button></div></div>
-    <div class="detail-layout"><div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(building.accent)}`, building.title, `<span class="detail-figure" aria-hidden="true">${emojiHtml(building.emoji)}</span>`)}</div>
+    <div class="detail-layout"><div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(building.accent)}`, building.title, "")}</div>
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(building.kicker)} · Apartment building</div><h1>${escapeHtml(building.title)}</h1><span class="price">${escapeHtml(building.price)}</span>
         <div class="detail-block board-role"><div class="board-description"><h3>Description</h3><p>${escapeHtml(building.summary)}</p></div><div class="board-facts"><h3>The building</h3>${facts}<div class="trust-note">Leasing is with the building. Student subleases are in Posted by students.</div></div></div>
       </div>
@@ -1083,7 +1076,7 @@ function ticketsView() {
   const owned = mine.length
     ? `<section class="section"><div class="section-header"><h2>Your tickets</h2></div><div class="activity-list">${mine.map((order) => {
       const listing = getListing(order.listingId);
-      return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(listing?.accent, "coral")}">${emojiHtml(listing?.emoji, "🎟️")}</span><span><span class="activity-title">${escapeHtml(listing?.title || "Ticket")}</span><span class="activity-sub">${escapeHtml([ticketState(order) === "valid" ? "Show QR code" : TICKET_STATE[ticketState(order)].label, order.ticketCode].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
+      return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(listing?.accent, "coral")}"></span><span><span class="activity-title">${escapeHtml(listing?.title || "Ticket")}</span><span class="activity-sub">${escapeHtml([ticketState(order) === "valid" ? "Show QR code" : TICKET_STATE[ticketState(order)].label, order.ticketCode].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
     }).join("")}</div></section>`
     : "";
   return `<div class="tickets-layout">
@@ -1101,7 +1094,7 @@ function ticketsView() {
 function inboxView() {
   const header = `<div class="page-top-row"><div><div class="eyebrow">Keep it on-platform</div><h1 style="margin-bottom: 6px">Inbox</h1></div><div class="button-row"><button class="primary-button" data-action="open-new-message">New message</button><button class="ghost-button" data-action="open-help">${icon("chat")} Get help</button></div></div>`;
   const active = selectedConversation();
-  if (!active) return `${header}<div class="empty-state"><div class="empty-shape">✉</div><h3>No messages yet.</h3><p class="muted">Start one with New message, or message a seller from any listing.</p><button class="primary-button" data-view="book">Find something to book ${icon("arrow")}</button></div>`;
+  if (!active) return `${header}<div class="empty-state"><div class="empty-shape">${icon("message", 26)}</div><h3>No messages yet.</h3><p class="muted">Start one with New message, or message a seller from any listing.</p><button class="primary-button" data-view="book">Find something to book ${icon("arrow")}</button></div>`;
   const rows = data.conversations.map((conversation) => `<button class="conversation-row ${conversation.id === active.id ? "active" : ""}" data-action="select-conversation" data-id="${conversation.id}">${personMark("span", "mini-avatar", conversation.initials, conversation.sellerId || conversation.name)}<span class="conversation-content"><span class="conversation-top"><span class="conversation-name">${escapeHtml(conversation.name)}</span><span class="conversation-time">${escapeHtml(conversationTime(conversation))}</span></span><span class="conversation-preview">${escapeHtml(conversationPreview(conversation))}</span></span>${conversation.unread ? `<span class="unread-dot" aria-label="Unread"></span>` : ""}</button>`).join("");
   return `${header}<div class="inbox-layout"><aside class="conversation-list"><div class="conversation-header"><h2>Messages</h2></div>${rows}</aside><section class="chat-panel"><div class="chat-header"><div class="chat-person">${personMark("span", "mini-avatar", active.initials, active.sellerId || active.name)}<div><strong>${escapeHtml(active.name)}</strong><span>${escapeHtml(active.context)}</span></div></div><div class="button-row"><button class="icon-button" data-action="open-report" aria-label="Report conversation">${icon("shield")}</button><button class="icon-button" data-action="open-help" aria-label="Get help">${icon("help")}</button></div></div><div class="chat-messages">${messageBubbles(active.messages, `This is the start of your conversation with ${active.name}.`)}</div><form class="chat-composer" data-form="send-message" data-id="${active.id}"><textarea name="message" placeholder="Write a message…" aria-label="Write a message" rows="1" maxlength="2000" required></textarea><button class="primary-button" type="submit" aria-label="Send message">${icon("arrow")}</button></form></section></div>`;
 }
@@ -1177,7 +1170,7 @@ function youView() {
   const unread = unreadCount(data.conversations);
   const orderRows = data.orders.map((order) => {
     const listing = getListing(order.listingId);
-    return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(order.accent || listing?.accent, "lilac")}">${emojiHtml(order.emoji || listing?.emoji, "✦")}</span><span><span class="activity-title">${escapeHtml(order.title || listing?.title || "Campus Connect order")}</span><span class="activity-sub">${escapeHtml([buyerOrderStatus(order), buyerOrderWhen(order)].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
+    return `<button class="activity-row" data-action="open-order" data-id="${order.id}"><span class="activity-main"><span class="activity-thumb ${accentClass(order.accent || listing?.accent, "lilac")}"></span><span><span class="activity-title">${escapeHtml(order.title || listing?.title || "Campus Connect order")}</span><span class="activity-sub">${escapeHtml([buyerOrderStatus(order), buyerOrderWhen(order)].filter(Boolean).join(" · "))}</span></span></span>${icon("chevron-right")}</button>`;
   }).join("");
   return `<div class="page-top-row"><div><div class="eyebrow">Your campus activity</div><h1 style="margin-bottom: 6px">You</h1></div><button class="ghost-button" data-view="settings">${icon("settings")} Settings</button></div>
   <section class="seller-hero profile-hero"><div class="seller-hero-main">${personMark("div", "seller-avatar", initialsOf(name), myId())}<div>${studentVerifiedPill()}<h2>${escapeHtml(name)}</h2><p class="muted">SDSU</p><div class="seller-stats"><span><strong>${placedOrders().length}</strong> orders</span><span><strong>${data.conversations.length}</strong> messages</span></div></div></div></section>
@@ -1198,9 +1191,9 @@ function youView() {
 
 /* ---------- Selling ---------- */
 
-function sellOption(kind, iconClass, emoji, title, detail) {
+function sellOption(kind, iconClass, iconName, title, detail) {
   const selected = state.sellKind === kind ? "selected" : "";
-  return `<button type="button" class="sell-option ${selected}" data-action="choose-sell-kind" data-kind="${kind}"><span class="sell-option-icon ${iconClass}">${emoji}</span><span><strong>${title}</strong><span class="muted small">${detail}</span></span></button>`;
+  return `<button type="button" class="sell-option ${selected}" data-action="choose-sell-kind" data-kind="${kind}"><span class="sell-option-icon ${iconClass}">${icon(iconName, 24)}</span><span><strong>${title}</strong><span class="muted small">${detail}</span></span></button>`;
 }
 
 function sellView() {
@@ -1209,15 +1202,15 @@ function sellView() {
   const prompt = state.sellKind === "product" ? "Choose how this item is being sold." : "Start with the kind of listing.";
   const form = hasType && productTypeChosen
     ? sellForm(state.sellKind)
-    : `<div class="empty-state sell-start-state"><div class="empty-shape">✦</div><h3>${prompt}</h3><p class="muted">We will keep the form focused on the details a buyer needs.</p></div>`;
+    : `<div class="empty-state sell-start-state"><div class="empty-shape">${icon("store", 26)}</div><h3>${prompt}</h3><p class="muted">We will keep the form focused on the details a buyer needs.</p></div>`;
   return `<section class="sell-hero"><div class="eyebrow">Seller tools</div><h1>What are you good at?</h1><button class="primary-button" data-action="open-verified">You are student verified ${icon("verified")}</button></section>
     <section class="section">
       <div class="eyebrow">Step 1 of ${state.sellKind === "product" ? "3" : "2"}</div>
       <h2>Choose what you are listing.</h2>
       <div class="sell-options">
-        ${sellOption("service", "coral", "🗓️", "A service", "Something someone books time for")}
-        ${sellOption("product", "butter", "📦", "A product", "Something someone buys for pickup")}
-        ${sellOption("ticket", "lilac", "🎟️", "Tickets to an event", "For an event you are hosting. Buyers get a code you scan at the door")}
+        ${sellOption("service", "coral", "calendar", "A service", "Something someone books time for")}
+        ${sellOption("product", "butter", "bag", "A product", "Something someone buys for pickup")}
+        ${sellOption("ticket", "lilac", "ticket", "Tickets to an event", "For an event you are hosting. Buyers get a code you scan at the door")}
       </div>
       ${state.sellKind === "product" ? sellProductTypeChooser() : ""}
       ${form}

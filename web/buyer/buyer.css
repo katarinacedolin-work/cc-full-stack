@@ -291,7 +291,6 @@
 .board-card-visual.butter { background: linear-gradient(135deg, #fff2b8, var(--butter)); }
 .board-card-visual.sky { background: linear-gradient(135deg, #d7f2ff, var(--sky)); }
 .board-card-visual.mint { background: linear-gradient(135deg, #e1f9eb, var(--mint)); }
-.board-card-emoji { font-size: 58px; line-height: 1; filter: drop-shadow(0 8px 10px rgba(21, 21, 21, .12)); }
 .board-card-body { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .board-card-kicker { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--cobalt); }
 .board-card-title { font-size: 17px; font-weight: 900; letter-spacing: -.03em; line-height: 1.2; }
@@ -353,7 +352,6 @@
 .housing-photo-field input[type="file"] { width: 100%; }
 .board-detail { display: grid; gap: 8px; max-width: 720px; }
 .board-detail-visual { display: grid; place-items: center; min-height: 220px; border-radius: 28px; }
-.board-detail-visual .board-card-emoji { font-size: 88px; }
 .board-facts { display: grid; gap: 10px; margin: 18px 0; }
 .board-fact { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .board-fact span { color: var(--muted); }
@@ -494,8 +492,6 @@
 .store-photo-fields { display: grid; gap: 14px; }
 .store-photo-fields input[type="file"] { padding: 9px; font-size: 13px; }
 .store-photo-fields .text-button { justify-self: start; min-height: 44px; }
-.store-card-previews, .store-hero-previews { display: flex; gap: 6px; opacity: .9; }
-.store-card-previews span { font-size: 30px; line-height: 1; filter: drop-shadow(0 5px 6px rgba(21,21,21,.12)); }
 .store-card-logo { position: absolute; top: 62px; left: 16px; display: grid; place-items: center; width: 60px; height: 60px; overflow: hidden; border: 4px solid #fff; border-radius: 50%; background: var(--cobalt); color: #fff; font-size: 16px; font-weight: 900; letter-spacing: -.03em; box-shadow: 0 6px 16px rgba(21,21,21,.1); }
 .store-card-body { display: flex; flex-direction: column; gap: 4px; padding: 34px 16px 16px; }
 .store-card-name { display: inline-flex; align-items: center; gap: 5px; font-size: 17px; font-weight: 900; letter-spacing: -.03em; line-height: 1.2; }
@@ -542,7 +538,6 @@
 
 .store-hero { overflow: hidden; border: 1px solid var(--line); border-radius: 25px; background: #fff; }
 .store-hero-banner { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 170px; padding: 0 32px; overflow: hidden; }
-.store-hero-previews span { font-size: 54px; line-height: 1; filter: drop-shadow(0 8px 10px rgba(21,21,21,.14)); }
 .store-hero-body { position: relative; display: flex; align-items: flex-end; gap: 22px; padding: 0 30px 26px; }
 .store-hero-logo { display: grid; place-items: center; flex: 0 0 112px; width: 112px; height: 112px; margin-top: -52px; border: 6px solid #fff; border-radius: 30px; font-size: 52px; box-shadow: 0 10px 28px rgba(21,21,21,.12); }
 .store-hero-info { flex: 1; min-width: 0; padding-top: 18px; }
@@ -826,7 +821,6 @@
   .store-grid { grid-template-columns: 1fr; gap: 12px; }
   .store-hero { border-radius: 20px; }
   .store-hero-banner { height: 110px; padding: 0 18px; }
-  .store-hero-previews span { font-size: 36px; }
   .store-hero-body { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 18px 20px; }
   .store-hero-logo { flex-basis: 84px; width: 84px; height: 84px; margin-top: -42px; border-radius: 24px; font-size: 38px; }
   .store-hero-info { padding-top: 0; }

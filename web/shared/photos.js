@@ -78,9 +78,9 @@ function personMark(tag, className, initials, personId, attrs = "") {
   return `<${tag} class="${safeClass(avatarClass(className, personId))}"${extra}>${avatarContents(initials, personId)}</${tag}>`;
 }
 
-/** Small checkout and order thumb: the card photo, or the emoji when there isn't one. */
-function cardThumb(title, accent, emoji) {
-  return framedMedia("div", `summary-thumb ${accentClass(accent)}`, title, emojiHtml(emoji));
+/** Small checkout and order thumb: the card photo, or a color block when there isn't one. */
+function cardThumb(title, accent) {
+  return framedMedia("div", `summary-thumb ${accentClass(accent)}`, title);
 }
 
 /** This person's own photo, or "" so their initials show. Nobody is ever given someone else's face. */
