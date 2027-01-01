@@ -1,30 +1,6 @@
 {
   "schoolServices": [
     {
-      "id": "sdsu-safe-ride",
-      "category": "Help",
-      "title": "SDSU Safe Ride",
-      "provider": "SDSU Transportation",
-      "accent": "coral",
-      "emoji": "🚐",
-      "hours": "Mon–Fri · 7:00 PM–3:30 AM",
-      "description": "Free rides for students, faculty and staff from more than 30 campus locations. Request one in the SDSU Safe app.",
-      "website": "https://transportation.sdsu.edu/commuting/saferide",
-      "websiteLabel": "Visit website"
-    },
-    {
-      "id": "mslc",
-      "category": "Learn",
-      "title": "Math & Science Learning Center",
-      "provider": "Love Library Room 328",
-      "accent": "mint",
-      "emoji": "📐",
-      "hours": "Drop in · no appointment",
-      "description": "Free drop-in tutoring and course office hours for math and science. Come during the posted hours.",
-      "website": "https://mslc.sdsu.edu/",
-      "websiteLabel": "Visit website"
-    },
-    {
       "id": "as-headshots",
       "category": "Create",
       "title": "Free professional headshots",
@@ -34,30 +10,6 @@
       "hours": "Tue & Fri · 8:30–10:30 AM",
       "description": "Free headshots for current SDSU students at The Backdoor Studio. Walk-ins are welcome, and an appointment is recommended.",
       "website": "https://as.sdsu.edu/careeradvantage/",
-      "websiteLabel": "Visit website"
-    },
-    {
-      "id": "writing-center",
-      "category": "Learn",
-      "title": "Writing Center",
-      "provider": "Love Library Room 1103",
-      "accent": "lilac",
-      "emoji": "✍️",
-      "hours": "By appointment · free",
-      "description": "Free one-to-one tutoring for any writing project, at any stage. Book a session online.",
-      "website": "https://writingcenter.sdsu.edu/",
-      "websiteLabel": "Visit website"
-    },
-    {
-      "id": "supplemental-instruction",
-      "category": "Learn",
-      "title": "Supplemental Instruction",
-      "provider": "Undergraduate Studies",
-      "accent": "butter",
-      "emoji": "🧑‍🏫",
-      "hours": "Drop in · no sign-up",
-      "description": "Free peer-led study sessions for historically tough courses. Check the SI calendar and walk in.",
-      "website": "https://undergraduate-studies.sdsu.edu/supplemental-instruction",
       "websiteLabel": "Visit website"
     },
     {
@@ -85,6 +37,66 @@
       "websiteLabel": "Visit website"
     },
     {
+      "id": "student-health",
+      "category": "Help",
+      "title": "Student Health Services",
+      "provider": "Calpulli Center",
+      "accent": "butter",
+      "emoji": "🩺",
+      "hours": "Mon–Fri · call to schedule",
+      "description": "No-cost and low-cost medical care for enrolled students, including appointments, immunizations, and nurse advice.",
+      "website": "https://sacd.sdsu.edu/student-health-services",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "sdsu-safe-ride",
+      "category": "Help",
+      "title": "SDSU Safe Ride",
+      "provider": "SDSU Transportation",
+      "accent": "coral",
+      "emoji": "🚐",
+      "hours": "Mon–Fri · 7:00 PM–3:30 AM",
+      "description": "Free rides for students, faculty and staff from more than 30 campus locations. Request one in the SDSU Safe app.",
+      "website": "https://transportation.sdsu.edu/commuting/saferide",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "mslc",
+      "category": "Learn",
+      "title": "Math & Science Learning Center",
+      "provider": "Love Library Room 328",
+      "accent": "mint",
+      "emoji": "📐",
+      "hours": "Drop in · no appointment",
+      "description": "Free drop-in tutoring and course office hours for math and science. Come during the posted hours.",
+      "website": "https://mslc.sdsu.edu/",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "writing-center",
+      "category": "Learn",
+      "title": "Writing Center",
+      "provider": "Love Library Room 1103",
+      "accent": "lilac",
+      "emoji": "✍️",
+      "hours": "By appointment · free",
+      "description": "Free one-to-one tutoring for any writing project, at any stage. Book a session online.",
+      "website": "https://writingcenter.sdsu.edu/",
+      "websiteLabel": "Visit website"
+    },
+    {
+      "id": "supplemental-instruction",
+      "category": "Learn",
+      "title": "Supplemental Instruction",
+      "provider": "Undergraduate Studies",
+      "accent": "butter",
+      "emoji": "🧑‍🏫",
+      "hours": "Drop in · no sign-up",
+      "description": "Free peer-led study sessions for historically tough courses. Check the SI calendar and walk in.",
+      "website": "https://undergraduate-studies.sdsu.edu/supplemental-instruction",
+      "websiteLabel": "Visit website"
+    },
+    {
       "id": "basic-needs",
       "category": "Help",
       "title": "Basic Needs Center",
@@ -106,18 +118,6 @@
       "hours": "Mon–Fri · 8:00 AM–4:30 PM",
       "description": "Confidential counseling, crisis support, and mental health resources for enrolled SDSU students.",
       "website": "https://sacd.sdsu.edu/cps",
-      "websiteLabel": "Visit website"
-    },
-    {
-      "id": "student-health",
-      "category": "Help",
-      "title": "Student Health Services",
-      "provider": "Calpulli Center",
-      "accent": "butter",
-      "emoji": "🩺",
-      "hours": "Mon–Fri · call to schedule",
-      "description": "No-cost and low-cost medical care for enrolled students, including appointments, immunizations, and nurse advice.",
-      "website": "https://sacd.sdsu.edu/student-health-services",
       "websiteLabel": "Visit website"
     }
   ],
