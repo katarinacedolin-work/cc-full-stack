@@ -387,7 +387,12 @@ Object.assign(ACTIONS, {
   "seller-order-accept": async (target) => {
     const order = await api.updateOrderStatus(target.dataset.id, "confirmed");
     await refresh("sellerOrders", "notifications", "listings");
-    showToast(`Accepted. ${firstName(order.buyer)} has been notified.`);
+    const calendarNote = {
+      sent: " Calendar invite sent.",
+      "not-connected": " Connect Google Calendar under Availability to send invites.",
+      failed: " The calendar invite didn't send."
+    }[order.calendarInvite] || "";
+    showToast(`Accepted. ${firstName(order.buyer)} has been notified.${calendarNote}`);
   },
 
   "seller-order-ready": async (target) => {
@@ -476,6 +481,16 @@ Object.assign(ACTIONS, {
     } else {
       showToast(`${label} ${data.sellerSettings[key] ? "on" : "off"}.`);
     }
+  },
+
+  "seller-connect-calendar": () => {
+    location.href = "/api/cc/calendar/connect";
+  },
+
+  "seller-disconnect-calendar": async () => {
+    await api.disconnectCalendar();
+    await refresh("sellerSettings");
+    showToast("Google Calendar disconnected.");
   },
 
   "seller-premium": () => {},

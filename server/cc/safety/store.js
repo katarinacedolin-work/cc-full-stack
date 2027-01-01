@@ -156,6 +156,7 @@ exports.forgetUser = async userId => {
     await run('delete from board_posts where author_id = $1');
     await run('delete from notifications where user_id = $1');
     await run('delete from user_settings where user_id = $1');
+    await run('delete from google_calendar_connections where user_id = $1');
     await run('delete from user_activity where user_id = $1');
     await run('delete from thread_state where user_id = $1');
     await run(`update threads set starter_name = 'Deleted account' where starter_id = $1`);

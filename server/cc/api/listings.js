@@ -18,6 +18,7 @@ const {
   listingImageSourceUrls,
 } = require('../listings/mapListing');
 const { availabilityFor, BOOKING_WINDOW_DAYS } = require('../listings/slots');
+const { busyFor, subtractBusy } = require('../calendar');
 
 const { parseSlot, readDuration, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES } = require('../time');
 const { eventProblem } = require('../tickets/rules');
@@ -434,7 +435,10 @@ exports.availability = async (req, res) => {
     );
   }
 
-  res.json(availabilityFor(listing, timeslots, start));
+  // Times the seller is busy on their own calendar are not offered.
+  const busy = await busyFor(listing.sellerId, start, end);
+  const windows = timeslots.map(slot => ({ ...(slot.attributes || slot) }));
+  res.json(availabilityFor(listing, subtractBusy(windows, busy), start));
 };
 
 /**

@@ -33,6 +33,7 @@ const { readyKey } = require('../notifications/orderEvents');
 const { eventProblem } = require('../tickets/rules');
 const { issueFor } = require('../tickets/complete');
 const ticketStore = require('../tickets/store');
+const { inviteForBooking, cancelBookingInvite } = require('../calendar');
 
 const TICKET_PROCESS = 'cc-ticket';
 
@@ -484,6 +485,36 @@ exports.confirmPayment = async (req, res) => {
 };
 
 /**
+ * Calendar invites for a booking that was just accepted. Never throws: the booking is accepted
+ * whether or not Google cooperates.
+ */
+const sendCalendarInvite = async ({ data: tx, included = [] }, order) => {
+  try {
+    const booking = included.find(entity => entity.type === 'booking');
+    const listing = included.find(entity => entity.type === 'listing');
+    const buyerId = tx.relationships?.customer?.data?.id;
+    const sellerId = tx.relationships?.provider?.data?.id?.uuid;
+    if (!booking || !buyerId || !sellerId) return 'failed';
+    const buyer = await getIntegrationSdk().users.show({ id: buyerId });
+    const root = (process.env.REACT_APP_MARKETPLACE_ROOT_URL || '').replace(/\/$/, '');
+    return await inviteForBooking({
+      sellerId,
+      transactionId: tx.id.uuid,
+      start: booking.attributes.start,
+      end: booking.attributes.end,
+      title: listing?.attributes?.title || 'Campus Connect booking',
+      location: listing?.attributes?.publicData?.meeting || '',
+      buyerEmail: buyer.data.data.attributes.email,
+      buyerName: order.buyer || '',
+      url: root,
+    });
+  } catch (e) {
+    log.error(e, 'cc-calendar-invite-failed');
+    return 'failed';
+  }
+};
+
+/**
  * POST /api/cc/orders/:id/actions/:action
  * Buyer/seller actions that use the Marketplace API as the signed-in user.
  * Actions: accept, decline, mark-delivered, mark-received, dispute, review
@@ -548,9 +579,7 @@ exports.action = async (req, res) => {
         );
       }
     }
-    transition = delivered
-      ? 'transition/mark-received'
-      : 'transition/mark-received-from-purchased';
+    transition = delivered ? 'transition/mark-received' : 'transition/mark-received-from-purchased';
   }
 
   if (action === 'dispute') {
@@ -585,11 +614,7 @@ exports.action = async (req, res) => {
       throw httpError(400, 'rating-required', 'Pick a rating from 1 to 5.');
     }
     if (content.length > MAX_REVIEW_TEXT) {
-      throw httpError(
-        400,
-        'review-too-long',
-        `Keep a review under ${MAX_REVIEW_TEXT} characters.`
-      );
+      throw httpError(400, 'review-too-long', `Keep a review under ${MAX_REVIEW_TEXT} characters.`);
     }
     const byCustomer = action === 'review-customer';
     const first = byCustomer
@@ -637,7 +662,10 @@ exports.action = async (req, res) => {
       await setReadyFlag(tx.id.uuid, true).catch(e => log.error(e, 'cc-order-flags-failed'));
     }
     const extras = await extrasFor(response.data.data, user.id.uuid);
-    res.json({ order: toCampusOrder(response.data.data, response.data.included || [], extras) });
+    const order = toCampusOrder(response.data.data, response.data.included || [], extras);
+    const calendarInvite =
+      action === 'accept' ? await sendCalendarInvite(response.data, order) : undefined;
+    res.json({ order, ...(calendarInvite ? { calendarInvite } : {}) });
   } catch (e) {
     throw httpError(
       e.status || 400,
@@ -864,6 +892,7 @@ exports.buyerCancel = async (req, res) => {
   }
 
   await finishBuyerCancel(sdk, tx, cancelReason);
+  await cancelBookingInvite(tx.relationships?.provider?.data?.id?.uuid, tx.id.uuid);
 
   const refreshed = await loadTransaction(sdk, req.params.id);
   const extras = await extrasFor(refreshed.tx, user.id.uuid);
@@ -944,7 +973,10 @@ exports.operatorAction = async (req, res) => {
   }
 
   if (action === 'cancel' && processName === BOOKING_PROCESS) {
-    await markSellerCancel(tx.id.uuid).catch(e => log.error(e, 'cc-order-seller-cancel-mark-failed'));
+    await markSellerCancel(tx.id.uuid).catch(e =>
+      log.error(e, 'cc-order-seller-cancel-mark-failed')
+    );
+    await cancelBookingInvite(user.id.uuid, tx.id.uuid);
   }
 
   // The reason and the note are both explanations for the buyer, so a reason picked with a blank

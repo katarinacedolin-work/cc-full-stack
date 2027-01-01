@@ -447,11 +447,11 @@ const api = (() => {
     },
 
     orderAction: async (orderId, action, body = {}) => {
-      const { order } = await ccFetch(
+      const { order, calendarInvite } = await ccFetch(
         `/orders/${encodeURIComponent(orderId)}/actions/${encodeURIComponent(action)}`,
         { method: "POST", body }
       );
-      return order;
+      return calendarInvite ? { ...order, calendarInvite } : order;
     },
 
     /** Buyer confirms pickup ("Got it"). */
@@ -651,8 +651,11 @@ const api = (() => {
     /** The notification switches from the server, and away mode from the profile. */
     getSellerSettings: async () => ({
       awayMode: await readAwayMode(),
+      calendar: await ccFetch("/calendar").catch(() => ({ configured: false })),
       ...(await getNotifySettings())
     }),
+
+    disconnectCalendar: () => ccFetch("/calendar", { method: "DELETE" }),
 
     /** Turning `awayMode` on pauses every active listing. Turning it off brings those same listings back. */
     updateSellerSettings: async (changes) => {

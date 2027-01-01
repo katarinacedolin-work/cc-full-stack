@@ -26,6 +26,7 @@ const directory = require('./directory');
 const support = require('./support');
 const account = require('./account');
 const safety = require('./safety');
+const calendar = require('./calendar');
 
 const router = express.Router();
 
@@ -94,6 +95,13 @@ if (auth.devLoginEnabled()) {
   router.get('/dev-login', asyncHandler(auth.devLoginStatus));
   router.post('/dev-login', asyncHandler(auth.devLogin));
 }
+
+// ================ Google Calendar ================ //
+
+router.get('/calendar', asyncHandler(calendar.status));
+router.get('/calendar/connect', asyncHandler(calendar.connect));
+router.get('/calendar/callback', asyncHandler(calendar.callback));
+router.delete('/calendar', asyncHandler(calendar.disconnect));
 
 // ================ Listings and stores ================ //
 

@@ -345,8 +345,22 @@ async function start() {
   }
   /* The first page needs an entry too, so Back can return to it. An address with a link in it is
      left for openDeepLink. */
+  const calendarResult = IS_SELLER && isSignedIn() ? new URLSearchParams(location.search).get("calendar") : null;
+  if (calendarResult) {
+    /* Back from Google's permission screen. Show where they started, and what happened. */
+    state.view = "seller-profile";
+    state.seller.profileSection = "availability";
+    history.replaceState(null, "", location.pathname);
+  }
   if (isSignedIn() && !location.hash) recordHistory(state.view);
   render();
+  const calendarMessage = {
+    connected: "Google Calendar connected.",
+    permissions: "Google Calendar was not connected. Allow both calendar permissions to finish.",
+    cancelled: "Google Calendar was not connected.",
+    failed: "Google Calendar could not be connected. Try again."
+  }[calendarResult];
+  if (calendarMessage) showToast(calendarMessage);
   document.dispatchEvent(new CustomEvent("app:ready"));
 }
 

@@ -739,7 +739,20 @@ function sellerProfileVerification() {
 
 function sellerAvailabilitySettings() {
   return `<div class="settings-group"><h2>Availability</h2><p class="muted small">Control when buyers can book and buy.</p>
-    ${sellerSettingsRow("awayMode", "Away mode", "Pause every active listing at once, for finals or a trip. Turning it off restores them.")}</div>`;
+    ${sellerSettingsRow("awayMode", "Away mode", "Pause every active listing at once, for finals or a trip. Turning it off restores them.")}
+    ${sellerCalendarRow()}</div>`;
+}
+
+function sellerCalendarRow() {
+  const calendar = data.sellerSettings.calendar;
+  if (!calendar?.configured) return "";
+  const body = calendar.connected
+    ? `Connected${calendar.email ? ` as ${escapeHtml(calendar.email)}` : ""}. Busy times are hidden from booking, and accepting a booking sends you and the buyer an invite.`
+    : "Hide the times you're busy, and send you and the buyer an invite when you accept a booking.";
+  const button = calendar.connected
+    ? `<button type="button" class="ghost-button" data-action="seller-disconnect-calendar">Disconnect</button>`
+    : `<button type="button" class="ghost-button" data-action="seller-connect-calendar">${icon("calendar")} Connect to Google Calendar</button>`;
+  return `<div class="settings-row calendar-row"><div class="settings-row-copy"><strong>Google Calendar</strong><p class="muted small">${body}</p></div>${button}</div>`;
 }
 
 function sellerProfileSection() {
