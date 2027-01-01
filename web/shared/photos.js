@@ -15,7 +15,7 @@ const STORE_PHOTOS = {};
 const CARD_PHOTO_FILES = [
   'free professional headshots.jpg',
   'sdsu safe ride.png',
-  'math & science learning center.png',
+  'math & science learning center.jpg',
   'writing center.jpg',
   'supplemental instruction.jpg',
   'career services.jpg',
