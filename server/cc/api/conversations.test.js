@@ -344,6 +344,21 @@ maybe('conversation routes', () => {
     ).rejects.toMatchObject({ status: 403, code: 'not-a-seller' });
   });
 
+  it('keeps a personal message on the buyer pages for both students', async () => {
+    // BUYER sells nothing, so has no Seller Hub to read it in.
+    const opened = await call(conversations.open, STRANGER, { body: { personId: BUYER } });
+    await call(conversations.send, STRANGER, {
+      params: { id: opened.conversation.id },
+      body: { text: 'Are you in CS 210?' },
+    });
+    const ids = async side => (await inboxOf(BUYER, side)).map(entry => entry.id);
+    expect(await ids('buyer')).toContain(opened.conversation.id);
+    expect(await ids('seller')).not.toContain(opened.conversation.id);
+
+    const reply = await call(conversations.open, BUYER, { body: { personId: STRANGER } });
+    expect(reply.conversation.id).toBe(opened.conversation.id);
+  });
+
   it('refuses a message that is not text instead of sending [object Object]', async () => {
     for (const text of [{ a: 1 }, ['hi'], 42, true]) {
       await expect(

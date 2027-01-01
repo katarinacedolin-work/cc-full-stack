@@ -18,6 +18,7 @@ const config = require('./config');
 const payouts = require('./payouts');
 const tickets = require('./tickets');
 const conversations = require('./conversations');
+const people = require('./people');
 const notifications = require('./notifications');
 const boards = require('./boards');
 const directory = require('./directory');
@@ -146,6 +147,7 @@ router.delete('/tickets/door-helpers/:listingId/:email', asyncHandler(tickets.re
 
 // ================ Messages and notifications ================ //
 
+router.get('/people', asyncHandler(people.search));
 router.get('/conversations', asyncHandler(conversations.list));
 router.post('/conversations', asyncHandler(conversations.open));
 router.post('/conversations/:id/messages', asyncHandler(conversations.send));

@@ -49,6 +49,39 @@ async function openConversation(about) {
   setView("inbox", { selectedConversationId: conversation.id });
 }
 
+function openNewMessageModal() {
+  renderModal(`<div class="eyebrow">New message</div><h2>Who do you want to message?</h2>
+    <div class="field"><label for="people-search">Student name</label><input id="people-search" type="search" autocomplete="off" maxlength="48" placeholder="Type at least 2 letters" /></div>
+    <div id="people-results" aria-live="polite"></div>
+    <div class="modal-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancel</button></div>`);
+  document.querySelector("#people-search").focus();
+}
+
+let peopleSearchTimer = null;
+
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "people-search") return;
+  const box = event.target;
+  const results = document.querySelector("#people-results");
+  clearTimeout(peopleSearchTimer);
+  const query = box.value.trim();
+  if (query.length < 2) {
+    results.innerHTML = "";
+    return;
+  }
+  /* Waits for a pause in typing, and drops an answer that arrives after the box has changed. */
+  peopleSearchTimer = setTimeout(async () => {
+    let html;
+    try {
+      const people = await api.searchPeople(query);
+      html = people.map((person) => `<button type="button" class="people-row" data-action="message-person" data-id="${escapeHtml(person.id)}"><span class="mini-avatar">${escapeHtml(person.initials)}</span><strong>${escapeHtml(person.name)}</strong></button>`).join("") || `<p class="muted">No students found.</p>`;
+    } catch (error) {
+      html = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    }
+    if (box.isConnected && box.value.trim() === query) results.innerHTML = html;
+  }, 300);
+});
+
 function openOrderProblemModal(orderId) {
   renderModal(`<div class="eyebrow">Report a problem</div><h2>What went wrong?</h2>
     <p class="muted">We hold the payout while support looks at this. Pick a reason and add a short note.</p>
@@ -304,6 +337,11 @@ Object.assign(ACTIONS, {
   "message-store": (target) => openConversation({ sellerId: getStore(target.dataset.id).sellerId }),
   /* A job, a place or a ticket post. The conversation is private, between you and whoever posted it. */
   "message-board-item": (target) => openConversation({ postId: target.dataset.id }),
+  "open-new-message": () => openNewMessageModal(),
+  "message-person": async (target) => {
+    await openConversation({ personId: target.dataset.id });
+    closeModal();
+  },
   "select-conversation": update((target) => ({ selectedConversationId: target.dataset.id })),
 
   /* Job Board and Housing */

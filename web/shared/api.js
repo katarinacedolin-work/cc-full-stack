@@ -482,8 +482,9 @@ const api = (() => {
      * job, housing or ticket post ({ postId }), or with a seller ({ sellerId }). The other person hears nothing
      * until the first message is sent.
      */
-    openConversation: async ({ orderId, listingId, postId, sellerId }) => {
-      const about = orderId ? { orderId } : listingId ? { listingId } : postId ? { postId } : { sellerId };
+    searchPeople: async (q) => (await ccFetch(`/people?q=${encodeURIComponent(q)}`)).people,
+    openConversation: async ({ orderId, listingId, postId, sellerId, personId }) => {
+      const about = orderId ? { orderId } : listingId ? { listingId } : postId ? { postId } : personId ? { personId } : { sellerId };
       const { conversation } = await ccFetch("/conversations", { method: "POST", body: about });
       return conversation;
     },

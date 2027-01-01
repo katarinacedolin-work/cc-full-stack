@@ -6,10 +6,14 @@ const db = require('../db');
 
 // Seller Hub shows the conversations where someone wrote to you as a seller. Everything else,
 // including what you started yourself, is on the buyer pages.
+// A direct conversation marked PERSONAL is between two students, not a buyer and a seller.
+const PERSONAL = 'personal';
+const TO_SELLER = `t.kind in ('order', 'direct') and t.context_id <> '${PERSONAL}'`;
 const SIDE_FILTER = {
-  seller: `(t.owner_id = $1 and t.kind in ('order', 'direct'))`,
-  buyer: `(t.starter_id = $1 or (t.owner_id = $1 and t.kind not in ('order', 'direct')))`,
+  seller: `(t.owner_id = $1 and ${TO_SELLER})`,
+  buyer: `(t.starter_id = $1 or (t.owner_id = $1 and not (${TO_SELLER})))`,
 };
+exports.PERSONAL = PERSONAL;
 
 exports.findById = async id => {
   // Ids arrive from the address bar, so anything that isn't a number finds nothing.
@@ -71,14 +75,14 @@ exports.startedToday = async starterId => {
 /**
  * The conversation two people have that isn't about a listing, whoever started it.
  */
-exports.findDirect = async (userId, otherId) => {
+exports.findDirect = async (userId, otherId, contextId = '') => {
   const { rows } = await db.query(
     `select * from threads
-     where kind = 'direct' and not hidden
+     where kind = 'direct' and context_id = $3 and not hidden
        and ((starter_id = $1 and owner_id = $2) or (starter_id = $2 and owner_id = $1))
      order by last_message_at desc
      limit 1`,
-    [userId, otherId]
+    [userId, otherId, contextId]
   );
   return rows[0] || null;
 };

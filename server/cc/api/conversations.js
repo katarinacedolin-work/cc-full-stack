@@ -152,7 +152,11 @@ const sellsSomething = async (sdk, other) => {
   }
 };
 
-const openDirect = async ({ sdk, user, userId, sellerId }) => {
+// `personal` is a message to a student found by name. It stays on the buyer pages for both people,
+// because the one who receives it may not have a Seller Hub. `sellerId` alone is a buyer writing to
+// a seller, which the seller reads in Seller Hub.
+const openDirect = async ({ sdk, user, userId, sellerId, personal }) => {
+  const contextId = personal ? store.PERSONAL : '';
   const missing = httpError(
     404,
     'student-not-found',
@@ -169,16 +173,17 @@ const openDirect = async ({ sdk, user, userId, sellerId }) => {
   }
   if (other.attributes?.banned || other.attributes?.deleted) throw missing;
 
-  const existing = await store.findDirect(userId, other.id.uuid);
+  const existing = await store.findDirect(userId, other.id.uuid, contextId);
   if (existing) return existing;
   // A new direct conversation is only for reaching a seller. Account ids are on every listing,
   // so without this anyone could write to any student.
-  if (!(await sellsSomething(sdk, other))) {
+  if (!personal && !(await sellsSomething(sdk, other))) {
     throw httpError(403, 'not-a-seller', 'You can message students about what they sell.');
   }
   await assertCanStartConversation(userId);
   return store.create({
     kind: 'direct',
+    contextId,
     starterId: userId,
     starterName: displayNameOf(user),
     ownerId: other.id.uuid,
@@ -219,13 +224,16 @@ exports.open = async (req, res) => {
   if (!openLimiter.check(userId).ok) {
     throw httpError(429, 'slow-down', 'That was a lot at once. Wait a moment and try again.');
   }
-  const { orderId, listingId, sellerId, postId } = req.body || {};
+  const { orderId, listingId, sellerId, postId, personId } = req.body || {};
 
   let thread;
   if (orderId) thread = await openForOrder({ sdk, orderId });
   else if (listingId) thread = await openForListing({ sdk, user, userId, listingId });
   else if (postId) thread = await openForPost({ user, userId, postId });
   else if (sellerId) thread = await openDirect({ sdk, user, userId, sellerId });
+  else if (personId) {
+    thread = await openDirect({ sdk, user, userId, sellerId: personId, personal: true });
+  }
   else throw httpError(400, 'nothing-to-open', 'Pick who to message first.');
   if (!thread) throw notFound();
   await safety.assertCanMessage(thread, userId);

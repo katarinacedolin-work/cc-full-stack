@@ -50,7 +50,10 @@ exports.toConversation = (thread, messages, viewerId) => {
     // became an order has one too, so the pages check it against the orders they know.
     conversation.orderId = thread.transaction_id || null;
   }
-  if (viewerStarted && (thread.kind === 'order' || thread.kind === 'direct')) {
+  if (
+    viewerStarted &&
+    (thread.kind === 'order' || (thread.kind === 'direct' && thread.context_id !== 'personal'))
+  ) {
     conversation.sellerId = otherId;
   }
   return conversation;

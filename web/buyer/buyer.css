@@ -898,3 +898,7 @@
 
 /* A very long word wraps instead of pushing the page sideways. */
 .home-popular-card, .home-recommended-copy { min-width: 0; overflow-wrap: anywhere; }
+
+/* Results in the New message popup. */
+.people-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.people-row strong { min-width: 0; overflow-wrap: anywhere; }

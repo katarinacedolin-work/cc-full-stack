@@ -29,7 +29,9 @@ const preview = text => {
  * @returns {'buyer'|'seller'}
  */
 const sideFor = (thread, userId) =>
-  userId === thread.owner_id && (thread.kind === 'order' || thread.kind === 'direct')
+  userId === thread.owner_id &&
+  (thread.kind === 'order' || thread.kind === 'direct') &&
+  thread.context_id !== store.PERSONAL
     ? 'seller'
     : 'buyer';
 
