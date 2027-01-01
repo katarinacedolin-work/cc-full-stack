@@ -123,26 +123,26 @@
   ],
   "apartments": [
     {
-      "id": "apt-paseo-place",
-      "title": "Paseo Place",
-      "kicker": "5665 Lindo Paseo · 92115",
-      "meta": "2, 3, 4 & 6 bedroom floor plans",
-      "price": "From $899–$1,899/mo",
-      "accent": "sky",
-      "emoji": "🏢",
-      "summary": "Student living a short walk from campus, with fully furnished units and 2, 3, 4, and 6 bedroom options. One listing shows $1,169–$1,899; another lists $899–$1,899.",
+      "id": "apt-rive-blvd63",
+      "title": "The Rive",
+      "kicker": "BLVD63 · 6345 El Cajon Blvd · 92115",
+      "meta": "1, 2, 3 & 4 bedroom floor plans",
+      "price": "About $815–$1,630/mo",
+      "accent": "coral",
+      "emoji": "🏊",
+      "summary": "Fully furnished with in-unit washer and dryer, a shuttle to SDSU, and two pools. Some listings say utilities are included—confirm when you tour. One source shows a wider price range.",
       "facts": [
         [
           "Where",
-          "5665 Lindo Paseo, 92115"
-        ],
-        [
-          "Walk",
-          "Under 5 minutes to SDSU"
+          "6345 El Cajon Blvd, 92115"
         ],
         [
           "Homes",
-          "2–6 bedrooms, furnished"
+          "Fully furnished · In-unit W/D"
+        ],
+        [
+          "Extras",
+          "SDSU shuttle · 2 pools"
         ]
       ]
     },
@@ -219,26 +219,26 @@
       ]
     },
     {
-      "id": "apt-rive-blvd63",
-      "title": "The Rive",
-      "kicker": "BLVD63 · 6345 El Cajon Blvd · 92115",
-      "meta": "1, 2, 3 & 4 bedroom floor plans",
-      "price": "About $815–$1,630/mo",
-      "accent": "coral",
-      "emoji": "🏊",
-      "summary": "Fully furnished with in-unit washer and dryer, a shuttle to SDSU, and two pools. Some listings say utilities are included—confirm when you tour. One source shows a wider price range.",
+      "id": "apt-paseo-place",
+      "title": "Paseo Place",
+      "kicker": "5665 Lindo Paseo · 92115",
+      "meta": "2, 3, 4 & 6 bedroom floor plans",
+      "price": "From $899–$1,899/mo",
+      "accent": "sky",
+      "emoji": "🏢",
+      "summary": "Student living a short walk from campus, with fully furnished units and 2, 3, 4, and 6 bedroom options. One listing shows $1,169–$1,899; another lists $899–$1,899.",
       "facts": [
         [
           "Where",
-          "6345 El Cajon Blvd, 92115"
+          "5665 Lindo Paseo, 92115"
+        ],
+        [
+          "Walk",
+          "Under 5 minutes to SDSU"
         ],
         [
           "Homes",
-          "Fully furnished · In-unit W/D"
-        ],
-        [
-          "Extras",
-          "SDSU shuttle · 2 pools"
+          "2–6 bedrooms, furnished"
         ]
       ]
     },
