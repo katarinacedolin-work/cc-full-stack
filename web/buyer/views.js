@@ -189,7 +189,7 @@ function todayAtSdsuCard() {
       <div class="today-kicker">Today at SDSU</div>
       <div class="today-events">${campusTodayEvents().map(todayEventRow).join("") || `<p class="today-empty">Nothing on campus today</p>`}</div>
     </div>
-    <img class="today-card-photo" src="photos/sdsu-today.png" alt="" />
+    <img class="today-card-photo" src="photos/sdsu-today.jpg" alt="" />
   </section>`;
 }
 
