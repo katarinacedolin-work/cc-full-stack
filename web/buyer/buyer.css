@@ -792,6 +792,7 @@
   .price { font-size: 16px; }
   .rating { font-size: 10px; }
   .browse-header { align-items: flex-start; flex-direction: column; }
+  .browse-header > [data-action="toggle-job-form"], .browse-header > [data-action="toggle-housing-form"] { align-self: flex-end; }
   .browse-controls { width: 100%; justify-content: space-between; }
   .browse-controls .segmented { flex: 1; }
   .browse-controls .segment { flex: 1; }
