@@ -306,26 +306,9 @@ function browseResults(kind) {
   return order ? results.sort(order) : results;
 }
 
-/** Empty products page: either nothing listed yet, or filters hid every item. */
-function productEmptyState() {
-  const filtered = state.category !== "All" || Boolean(state.query.trim());
-  if (filtered) {
-    return `<div class="empty-state empty-state-shop">
-      <div class="empty-shape empty-shape-shop">${icon("search", 28)}</div>
-      <h3>No products match</h3>
-      <p class="muted">Try another category or clear your search to see everything listed on campus.</p>
-      <div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button></div>
-    </div>`;
-  }
-  return `<div class="empty-state empty-state-shop">
-    <div class="empty-shape empty-shape-shop">${icon("bag", 28)}</div>
-    <h3>No products available</h3>
-    <p class="muted">Nothing is listed for sale on campus right now. Check back soon, or apply to sell.</p>
-    <div class="button-row">
-      <button class="ghost-button" data-view="book">Browse services</button>
-      ${sellerApplyLink("Apply to sell", "primary-button")}
-    </div>
-  </div>`;
+/** Shared by every browse page, so Products and Services look the same when empty. */
+function browseEmptyState() {
+  return `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No matches yet.</h3><p class="muted">Try another category or search for something nearby.</p><div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button>${sellerApplyLink("Apply to sell", "primary-button")}</div></div>`;
 }
 
 function browseView(kind) {
@@ -346,9 +329,7 @@ function browseView(kind) {
     ? service
       ? `<section class="section section-browse-main"><div class="listing-grid listing-grid-recommended">${results.map(listingCard).join("")}</div></section>`
       : `<div class="listing-grid">${product ? productGrid : results.map(listingCard).join("")}</div>`
-    : product
-      ? productEmptyState()
-      : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No matches yet.</h3><p class="muted">Try another category or search for something nearby.</p><div class="button-row"><button class="ghost-button" data-action="clear-filters">Clear filters</button>${sellerApplyLink("Apply to sell", "primary-button")}</div></div>`;
+    : browseEmptyState();
   const categoryBar = `<div class="category-row"><div class="filter-bar"><button type="button" class="filter-button category-chip ${state.category === "All" ? "active" : ""}" data-action="choose-category" data-category="All"><span class="category-chip-icon cobalt" aria-hidden="true">${icon("grid", 22)}</span>All</button>${categoryChips(kind)}</div><button type="button" class="ghost-button" data-action="open-filters">${icon("plus")} Filters${state.category === "All" ? "" : " · 1"}</button></div>`;
   const body = `${product ? "" : schoolProvidedSection()}
     ${matchingStores.length ? `<div class="search-stores">${storeScrollSection("Stores", matchingStores, { action: "search-stores", query, label: "See all matching stores" })}</div>` : ""}
