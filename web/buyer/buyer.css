@@ -19,6 +19,14 @@
   /* The photo's own sky, so it carries on past the picture's left edge. */
   background: linear-gradient(#4394ed, #71b7fd);
 }
+/* A white wash from the left, like the first version of this card: pale behind the words, clear over the building. */
+.today-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .8) 0%, rgba(255, 255, 255, .66) 32%, rgba(255, 255, 255, 0) 74%);
+}
 .today-card-copy {
   position: relative;
   z-index: 1;
