@@ -24,6 +24,7 @@ const CARD_PHOTO_FILES = [
   'counseling & psychological services.jpg',
   'student health services.jpg',
   'paseo place.jpg',
+  'college view.jpg',
   'stateside.jpg',
   '6nineteen.jpg',
   'iconic on alvarado.jpg',
