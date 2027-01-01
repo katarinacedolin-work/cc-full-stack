@@ -9,6 +9,8 @@ jest.mock('../integrationSdk', () => ({
   getIntegrationSdk: () => ({ users: { query: mockQuery } }),
 }));
 
+const { requireApprovedUser } = require('./requireUser');
+const safety = require('./safety');
 const people = require('./people');
 
 const student = (id, displayName, extra = {}) => ({
@@ -32,6 +34,11 @@ describe('student search', () => {
   beforeEach(() => {
     people.forgetStudents();
     mockQuery.mockReset();
+    // The project's Jest settings wipe mock implementations before every test.
+    requireApprovedUser.mockImplementation(async () => ({ userId: 'me' }));
+    safety.withoutBlocked.mockImplementation(async (userId, rows) =>
+      rows.filter(row => row.id !== 'blocked')
+    );
     mockQuery.mockResolvedValue({
       data: {
         meta: { totalPages: 1 },
