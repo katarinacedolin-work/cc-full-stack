@@ -8,6 +8,7 @@ const { httpError } = require('../auth/httpError');
 const { hasSellerMark } = require('../auth/sellerMark');
 const { requireApprovedUser } = require('./requireUser');
 const { assertWithinLimit } = require('./limits');
+const { imageFile } = require('./imageFile');
 const db = require('../db');
 const log = require('../../log');
 
@@ -105,13 +106,15 @@ exports.headerUrls = async userIds => {
 /** PUT /api/cc/profile-photo: the account's own picture, saved on the Sharetribe profile. */
 exports.uploadProfilePhoto = async (req, res) => {
   const { sdk } = req.approvedUser || (await requireApprovedUser(req, res));
-  readImage(req);
+  const type = readImage(req);
   try {
-    const uploaded = await sdk.images.upload({ image: req.body }, { expand: true });
+    const image = imageFile(req.body, type);
+    const uploaded = await sdk.images.upload({ image }, { expand: true });
     await sdk.currentUser.updateProfile({
       profileImageId: new UUID(uploaded.data.data.id.uuid),
     });
   } catch (e) {
+    log.error(e, 'cc-profile-photo-failed', { sharetribe: e.data?.errors });
     throw httpError(e.status || 400, 'photo-upload-failed', 'Could not save that photo.');
   }
   res.status(204).end();

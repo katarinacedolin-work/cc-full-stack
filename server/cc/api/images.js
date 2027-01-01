@@ -9,6 +9,7 @@ const { requireApprovedUser } = require('./requireUser');
 const { assertWithinLimit } = require('./limits');
 const db = require('../db');
 const { photoUrlOf } = require('../boards/rules');
+const { imageFile } = require('./imageFile');
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 exports.MAX_IMAGE_BYTES = MAX_IMAGE_BYTES;
@@ -47,7 +48,7 @@ exports.upload = async (req, res) => {
     // The Sharetribe SDK accepts a Buffer as the image file body.
     const response = await sdk.images.upload(
       {
-        image: req.body,
+        image: imageFile(req.body, req.headers?.['content-type']),
       },
       {
         expand: true,

@@ -166,8 +166,9 @@ describe('POST /api/cc/images', () => {
       ]);
       expect(sdk.images.upload).toHaveBeenCalledTimes(1);
       const [params, options] = sdk.images.upload.mock.calls[0];
-      expect(Buffer.isBuffer(params.image)).toBe(true);
-      expect(params.image.equals(JPEG)).toBe(true);
+      // A bare Buffer would be sent as text and arrive damaged.
+      expect(params.image).toBeInstanceOf(Blob);
+      expect(Buffer.from(await params.image.arrayBuffer()).equals(JPEG)).toBe(true);
       expect(options).toEqual({ expand: true });
     });
 
