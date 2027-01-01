@@ -177,7 +177,13 @@ const listingStatus = (listing) => {
 /** Every listing, including the signed-in seller's drafts and paused ones. */
 const everyListing = () => data.listings;
 /** Only what buyers can see. */
-const allListings = () => data.listings.filter((listing) => listingStatus(listing) === "active");
+/** Today on campus, as YYYY-MM-DD, whatever time zone the reader is in. */
+const campusToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+/** A ticket for an event on an earlier day. Buyers aren't shown these. */
+const eventOver = (listing) => listing.kind === "ticket" && Boolean(listing.eventDate) && listing.eventDate < campusToday();
+
+const allListings = () => data.listings.filter((listing) => listingStatus(listing) === "active" && (IS_SELLER || !eventOver(listing)));
 const getListing = (id) => data.listings.find((listing) => listing.id === id);
 const getSeller = (id) => data.sellers.find((seller) => seller.id === id);
 const getStore = (id) => data.stores.find((store) => store.id === id);

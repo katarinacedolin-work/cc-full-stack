@@ -397,7 +397,7 @@
 .detail-visual.sky { background: linear-gradient(135deg, #d7f2ff, var(--sky)); }
 .detail-visual.mint { background: linear-gradient(135deg, #e1f9eb, var(--mint)); }
 .detail-figure { font-size: 180px; line-height: 1; filter: drop-shadow(0 18px 15px rgba(21,21,21,.14)); }
-.detail-copy { padding-top: 5px; }
+.detail-copy { padding-top: 5px; min-width: 0; overflow-wrap: anywhere; }
 .detail-copy h1 { max-width: 650px; font-size: clamp(35px, 4vw, 58px); }
 .detail-copy .price { display: block; margin-top: 14px; font-size: 28px; }
 .detail-actions { display: flex; gap: 10px; margin: 23px 0; }
@@ -895,3 +895,6 @@
 .ticket-chat-search { min-height: 44px; }
 .ticket-chat-search input { padding-top: 0; padding-bottom: 0; }
 @media (max-width: 900px) { .ticket-dm-button { min-width: 44px; } }
+
+/* A very long word wraps instead of pushing the page sideways. */
+.home-popular-card, .home-recommended-copy { min-width: 0; overflow-wrap: anywhere; }

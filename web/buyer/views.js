@@ -161,10 +161,13 @@ function homeListingMeta(listing) {
 
 /** Campus events for the Today at SDSU card, from live ticket listings only. */
 function campusTodayEvents() {
-  const tickets = allListings().filter((listing) => listing.kind === "ticket").slice(0, 2);
+  const tickets = allListings()
+    .filter((listing) => listing.kind === "ticket" && listing.eventDate === campusToday())
+    .sort((a, b) => String(a.eventStartsAt).localeCompare(String(b.eventStartsAt)))
+    .slice(0, 2);
   return tickets.map((listing, index) => ({
     listingId: listing.id,
-    when: listing.time || listing.availability || listing.date || "Today",
+    when: listing.time || "Today",
     title: listing.title,
     place: listing.location || listing.meeting || "",
     tone: index === 0 ? "now" : "later",
@@ -431,10 +434,12 @@ function listingDetailView(listing) {
     ? `<div class="seller-card sold-by-card"><div class="seller-card-main"><div class="${storeMarkClass(store)}" aria-hidden="true">${storeMarkContents(store)}</div><div><div class="small muted">Sold by</div><div class="seller-name">${escapeHtml(store.name)}</div><div class="seller-sub">Run by <button type="button" class="inline-link" data-action="open-seller" data-id="${listing.sellerId}">${escapeHtml(listing.seller)}</button> ${trustBadges(listing)}</div></div></div><button class="text-button visit-store-button" data-action="open-store" data-id="${store.id}">Visit store ${icon("arrow")}</button></div>`
     : `<div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", listing.initials, listing.sellerId)}<div><div class="seller-name">${escapeHtml(listing.seller)}</div><div class="seller-sub">${escapeHtml(listing.campus)}</div>${trustBadges(listing)}</div></div><button class="text-button" data-action="open-seller" data-id="${listing.sellerId}">View profile ${icon("arrow")}</button></div>`;
   const soldOut = !service && listing.quantityAvailable < 1;
-  const unavailable = soldOut || (service && !state.booking?.time);
+  /* The server stops selling once an event starts, so the button says so. */
+  const salesEnded = ticket && Boolean(listing.eventStartsAt) && new Date(listing.eventStartsAt) <= new Date();
+  const unavailable = soldOut || salesEnded || (service && !state.booking?.time);
   const backLabel = returnStore ? escapeHtml(returnStore.name) : ticket ? "Tickets" : service ? "Services" : "Products";
   const kindLabel = service ? "Service" : ticket ? escapeHtml(ticketHost(listing)) : escapeHtml(merchandiseTypeLabel(listing) || "Product");
-  const buyLabel = soldOut ? "Sold out" : service ? "Book this time" : ticket ? "Buy ticket" : "Buy now";
+  const buyLabel = salesEnded ? "Sales ended" : soldOut ? "Sold out" : service ? "Book this time" : ticket ? "Buy ticket" : "Buy now";
   const detailBlock = service
     ? bookingPicker()
     : ticket
@@ -1245,7 +1250,6 @@ function sellProductTypeChooser() {
 const optionTags = (values) => values.map((value) => `<option>${value}</option>`).join("");
 
 /** Today on the campus calendar, as YYYY-MM-DD. */
-const campusToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 
 function sellTicketForm() {
   const submitButtons = IS_SELLER
