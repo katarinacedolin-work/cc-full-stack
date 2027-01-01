@@ -162,6 +162,47 @@ async function applyScan(code) {
   }
 }
 
+/* iPhone browsers have no built-in QR reader, so jsQR (web/shared/vendor, Apache-2.0) reads the codes there. */
+let jsQrLoading = null;
+
+function loadJsQr() {
+  jsQrLoading ||= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "shared/vendor/jsQR.js";
+    script.onload = () => resolve(window.jsQR);
+    script.onerror = () => {
+      script.remove();
+      jsQrLoading = null;
+      reject(new Error("The QR reader did not load."));
+    };
+    document.head.append(script);
+  });
+  return jsQrLoading;
+}
+
+/** A function that returns the QR text in the video right now, or "" when there is none. */
+async function qrReader() {
+  if ("BarcodeDetector" in window) {
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    return async (video) => (await detector.detect(video))[0]?.rawValue || "";
+  }
+  const jsQR = await loadJsQr();
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  let lastRead = 0;
+  return async (video) => {
+    /* A few reads a second, on a smaller copy, keeps the phone from heating up. */
+    if (!video.videoWidth || Date.now() - lastRead < 150) return "";
+    lastRead = Date.now();
+    const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(frame.data, frame.width, frame.height)?.data || "";
+  };
+}
+
 /** Shows the running camera on the page and reads QR codes from it until one is found. */
 async function watchTicketCamera() {
   const video = document.querySelector("#ticket-scan-video");
@@ -171,19 +212,19 @@ async function watchTicketCamera() {
   video.srcObject = ticketScanStream;
   video.hidden = false;
   await video.play().catch(() => {});
-  if (!("BarcodeDetector" in window)) {
-    if (note) note.textContent = "Camera is on, but this browser cannot read QR codes. Enter the code under the buyer's QR.";
+  const read = await qrReader().catch(() => null);
+  if (watchId !== ticketWatchId) return;
+  if (!read) {
+    if (note) note.textContent = "Camera is on, but the QR reader did not load. Enter the code under the buyer's QR.";
     return;
   }
   if (note) note.textContent = "Point the camera at the buyer's QR code.";
-  const detector = new BarcodeDetector({ formats: ["qr_code"] });
   const watch = async () => {
     const replaced = () => watchId !== ticketWatchId || !ticketScanStream || !video.isConnected;
     if (replaced() || state.view !== "seller-scan") return;
     try {
-      const codes = await detector.detect(video);
+      const value = await read(video);
       if (replaced()) return;
-      const value = codes[0]?.rawValue;
       /* A code still in front of the camera is not scanned again right away. */
       const repeat = value === lastScan.code && Date.now() - lastScan.at < 4000;
       if (value && !repeat) return run(() => applyScan(value));
