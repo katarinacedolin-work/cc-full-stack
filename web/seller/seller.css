@@ -824,3 +824,11 @@ body[data-mode="seller"] .availability-layout > .seller-card { display: flex; fl
   .seller-conversation-header .chat-header, .chat-header:has(.context-chip) { flex-wrap: wrap; }
   .chat-header:has(.context-chip) .button-row { flex-wrap: nowrap; }
 }
+
+/* Phones: the Seller Hub pages sit in a bottom menu, like the marketplace. */
+@media (max-width: 680px) {
+  body[data-mode="seller"] { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body[data-mode="seller"] .mobile-bottom-nav { grid-template-columns: repeat(5, 1fr); }
+  body[data-mode="seller"] .toast-region { bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+body.signed-out .mobile-bottom-nav { display: none; }
