@@ -21,6 +21,11 @@ const RESPONSE_GOALS = ['under an hour', 'a few hours', 'same day', 'a day'];
 
 const MAX_SELLERS_PER_REQUEST = 100;
 
+const PHOTO_INCLUDE = {
+  include: ['profileImage'],
+  'fields.image': ['variants.square-small', 'variants.square-small2x'],
+};
+
 const clean = value =>
   String(value ?? '')
     .replace(/\s+/g, ' ')
@@ -33,7 +38,11 @@ const clean = value =>
  * @param {Object} user Sharetribe user or currentUser resource
  * @returns {Object} { id, name, initials, handle, campus, bio, response, verified, accent }
  */
-const toSeller = user => {
+const toSeller = (user, included = []) => {
+  const photoId = user.relationships?.profileImage?.data?.id?.uuid;
+  const image = included.find(entity => entity.type === 'image' && entity.id.uuid === photoId);
+  const variants = image?.attributes?.variants || {};
+  const photo = (variants['square-small2x'] || variants['square-small'])?.url;
   const publicData = user.attributes?.profile?.publicData || {};
   const id = user.id.uuid;
   const name = displayNameOf(user);
@@ -47,6 +56,7 @@ const toSeller = user => {
     response: RESPONSE_GOALS.includes(publicData.responseTime) ? publicData.responseTime : '',
     verified: true,
     accent: accentFor(id),
+    ...(photo ? { photo } : {}),
   };
 };
 
@@ -129,8 +139,8 @@ exports.list = async (req, res) => {
   const found = await Promise.all(
     ids.map(async id => {
       try {
-        const response = await sdk.users.show({ id: new UUID(id) });
-        return toSeller(response.data.data);
+        const response = await sdk.users.show({ id: new UUID(id), ...PHOTO_INCLUDE });
+        return toSeller(response.data.data, response.data.included);
       } catch (e) {
         return null;
       }
@@ -144,8 +154,13 @@ exports.list = async (req, res) => {
  * The signed-in student's seller card, or null until the team has marked them as a seller.
  */
 exports.show = async (req, res) => {
-  const { user } = await requireUser(req, res);
-  const seller = isSeller(user) ? toSeller(user) : null;
+  const { sdk, user } = await requireUser(req, res);
+  let seller = null;
+  if (isSeller(user)) {
+    // Asked again with the picture. Only sellers need it here.
+    const response = await sdk.currentUser.show(PHOTO_INCLUDE);
+    seller = toSeller(response.data.data, response.data.included);
+  }
   res.json({ seller });
 };
 

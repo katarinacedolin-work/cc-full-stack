@@ -3,6 +3,8 @@ jest.mock('../../api-util/sdk', () => ({
   typeHandlers: [],
 }));
 
+jest.mock('../db', () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) }));
+
 const { getSdk } = require('../../api-util/sdk');
 const stores = require('./stores');
 

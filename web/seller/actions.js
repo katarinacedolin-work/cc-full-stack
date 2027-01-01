@@ -537,6 +537,13 @@ Object.assign(FORMS, {
     showToast("Profile saved.");
   },
 
+  "seller-remove-header": async () => {
+    await api.removeStoreHeader();
+    await refresh("stores");
+    render();
+    showToast("Header photo removed.");
+  },
+
   "seller-save-store": async () => {
     const id = state.seller.editStoreId;
     const draft = state.seller.draft;
@@ -702,4 +709,32 @@ if (IS_SELLER) {
 document.addEventListener("change", (event) => {
   if (!event.target.matches(".tab-select")) return;
   event.target.nextElementSibling.querySelector(`[data-tab="${event.target.value}"]`)?.click();
+});
+
+/** A smaller JPEG copy, so a large phone photo uploads quickly. */
+async function shrinkPhoto(file, maxWidth) {
+  const image = await createImageBitmap(file).catch(() => null);
+  if (!image) throw new Error("That file isn't a photo we can read. Try a JPEG or PNG.");
+  const scale = Math.min(1, maxWidth / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+}
+
+document.addEventListener("change", (event) => {
+  const kind = event.target.dataset.photo;
+  const file = event.target.files?.[0];
+  if (!kind || !file) return;
+  run(async () => {
+    showToast("Uploading photo…");
+    await api.uploadPhoto(kind, await shrinkPhoto(file, kind === "store-header" ? 1600 : 800));
+    await refresh(kind === "store-header" ? "stores" : "sellers");
+    render();
+    showToast("Photo saved.");
+  });
 });

@@ -808,12 +808,16 @@ function sellerStoreEditView() {
   return `${sellerHeader({ eyebrow: "Edit store", title: escapeHtml(store.name), sub: plural(storeItems.length, "listing"), back: { view: "seller-stores", label: "Back to your store" }, actions: `<button class="ghost-button" data-action="seller-preview-store" data-id="${store.id}">${icon("eye")} Preview store</button>` })}
     <div class="editor-layout">
       <form class="form-card editor-form" data-form="seller-save-store">
-        <h3>Look and feel</h3>
+        <h3>Photos</h3>
+        <div class="store-photo-fields">
+          <div class="field"><label for="store-header-input">Header photo</label><input id="store-header-input" type="file" accept="image/*" data-photo="store-header" />${store.headerUrl ? `<button type="button" class="text-button" data-action="seller-remove-header">Remove header photo</button>` : `<span class="field-note">A wide photo works best.</span>`}</div>
+          <div class="field"><label for="profile-photo-input">Profile picture</label><input id="profile-photo-input" type="file" accept="image/*" data-photo="profile-photo" /><span class="field-note">Shows in the small box on your store and on your account.</span></div>
+        </div>
+        <h3 class="editor-section-title">Look and feel</h3>
         <div class="form-grid">
           <div class="field"><label for="store-name">Store name</label><input id="store-name" required maxlength="40" data-draft="name" value="${escapeHtml(draft.name)}" /></div>
           <div class="field"><label for="store-handle">Handle</label><input id="store-handle" required maxlength="24" data-draft="handle" value="${escapeHtml(draft.handle)}" /></div>
           <div class="field full"><label for="store-tagline">Tagline</label><input id="store-tagline" maxlength="80" data-draft="tagline" value="${escapeHtml(draft.tagline)}" /></div>
-          <div class="field"><label for="store-emoji">Logo emoji</label><input id="store-emoji" maxlength="4" data-draft="emoji" value="${escapeHtml(draft.emoji)}" /></div>
           <div class="field"><label>Theme color</label><div class="swatch-row">${swatches}</div></div>
           <div class="field full"><label for="store-announcement">Announcement</label><input id="store-announcement" maxlength="100" data-draft="announcement" value="${escapeHtml(draft.announcement)}" placeholder="e.g. New drop every Sunday" /><span class="field-note">Shows at the top of your store page. Leave empty to hide it.</span></div>
           <div class="field full"><label for="store-about">About</label><textarea id="store-about" maxlength="1000" data-draft="about">${escapeHtml(draft.about)}</textarea></div>

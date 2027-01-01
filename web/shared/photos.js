@@ -89,11 +89,14 @@ function profilePhoto(personId) {
   const key = String(personId);
   if (PROFILE_PHOTOS[key]) return PROFILE_PHOTOS[key];
   const seller = typeof data !== "undefined" && data?.sellers?.find((person) => person.id === key || person.name === key);
-  return (seller && PROFILE_PHOTOS[seller.id]) || "";
+  return (seller && (seller.photo || PROFILE_PHOTOS[seller.id])) || "";
 }
 
+/** The header photo the seller uploaded, or one bundled with the app. */
 function storePhoto(storeId) {
-  return storeId ? STORE_PHOTOS[storeId] || "" : "";
+  if (!storeId) return "";
+  const store = typeof data !== "undefined" && data?.stores?.find((entry) => entry.id === storeId);
+  return (store && store.headerUrl) || STORE_PHOTOS[storeId] || "";
 }
 
 function avatarClass(className, personId) {
@@ -118,12 +121,11 @@ function storeBannerContents(store, fallback = "") {
   return `<img class="store-photo" src="${escapeHtml(src)}" alt="" />`;
 }
 
+/** The small square beside a store is the seller's profile picture. */
 function storeMarkClass(store) {
-  return safeClass(`store-logo-small ${accentClass(store?.accent)}${storePhoto(store.id) ? " has-photo" : ""}`);
+  return safeClass(`store-logo-small ${accentClass(store?.accent)}${profilePhoto(store.sellerId) ? " has-photo" : ""}`);
 }
 
 function storeMarkContents(store) {
-  const src = storePhoto(store.id);
-  if (!src) return emojiHtml(store.emoji);
-  return `<img class="avatar-photo" src="${escapeHtml(src)}" alt="" />`;
+  return avatarContents(getSeller(store.sellerId)?.initials || "", store.sellerId);
 }

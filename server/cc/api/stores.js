@@ -8,6 +8,7 @@ const { assertCampusVerified } = require('../auth/campusAccess');
 const { hasSellerMark } = require('../auth/sellerMark');
 const { accentOf, emojiOf, isRemovedListing } = require('../listings/mapListing');
 const { assertWithinLimit } = require('./limits');
+const { headerUrls } = require('./storePhotos');
 
 const requireUser = async (req, res) => {
   const sdk = getSdk(req, res);
@@ -131,6 +132,14 @@ const defaultStore = (seller, missing = 'Not added yet') => {
 /** Approved the same way Seller Hub is. Required here because sellers.js also requires this file. */
 const isApprovedSeller = user => require('./sellers').isSeller(user);
 
+/** Adds each seller's header photo to their store. */
+const withHeaders = async list => {
+  const urls = await headerUrls([...new Set(list.map(store => store.sellerId).filter(Boolean))]);
+  return list.map(store =>
+    urls.has(store.sellerId) ? { ...store, headerUrl: urls.get(store.sellerId) } : store
+  );
+};
+
 /** The stores of every marked seller with a published listing. */
 const publicStores = async sdk => {
   const sellers = new Map();
@@ -150,10 +159,12 @@ const publicStores = async sdk => {
     if (page >= (response.data.meta?.totalPages || 1)) break;
   }
 
-  return [...sellers.values()].flatMap(seller => {
-    const saved = storesOf(seller);
-    return saved.length > 0 ? saved.map(store => toStore(store, seller)) : [defaultStore(seller)];
-  });
+  return withHeaders(
+    [...sellers.values()].flatMap(seller => {
+      const saved = storesOf(seller);
+      return saved.length > 0 ? saved.map(store => toStore(store, seller)) : [defaultStore(seller)];
+    })
+  );
 };
 
 /**
@@ -174,10 +185,10 @@ exports.list = async (req, res) => {
     const saved = storesOf(user).map(store => toStore(store, user));
     if (saved.length === 0) {
       // Blank policies, so the store editor opens with empty fields.
-      res.json({ stores: [defaultStore(user, '')] });
+      res.json({ stores: await withHeaders([defaultStore(user, '')]) });
       return;
     }
-    res.json({ stores: saved });
+    res.json({ stores: await withHeaders(saved) });
   } catch (e) {
     if (e.status === 401 || e.code === 'not-verified') {
       res.json({ stores: [] });

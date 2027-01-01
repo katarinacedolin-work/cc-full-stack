@@ -309,6 +309,23 @@ const api = (() => {
       await ccFetch(`/listings/${encodeURIComponent(id)}`, { method: "DELETE" });
     },
 
+    /** `kind` is "store-header" or "profile-photo". */
+    uploadPhoto: async (kind, blob) => {
+      const response = await fetch(`/api/cc/${kind}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": blob.type || "image/jpeg" },
+        body: blob
+      });
+      if (response.ok) return;
+      const payload = await response.json().catch(() => ({}));
+      fail(payload?.error?.message || "Could not upload that photo.");
+    },
+
+    removeStoreHeader: async () => {
+      await ccFetch("/store-header", { method: "DELETE" });
+    },
+
     uploadListingImage: async (file) => {
       const response = await fetch(
         `/api/cc/images?filename=${encodeURIComponent(file.name || "photo.jpg")}`,

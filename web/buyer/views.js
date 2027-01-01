@@ -737,7 +737,7 @@ function storeView(store) {
     <section class="store-hero">
       <div class="${storeBannerClass(store, "store-hero-banner")}">${storeBannerContents(store, `<span class="store-hero-previews" aria-hidden="true">${storePreviewEmojis(store, 4)}</span>`)}</div>
       <div class="store-hero-body">
-        <div class="store-hero-logo ${accentClass(store.accent)}" aria-hidden="true">${emojiHtml(store.emoji)}</div>
+        ${personMark("div", `store-hero-logo ${accentClass(store.accent)}`, seller.initials, seller.id, `aria-hidden="true"`)}
         <div class="store-hero-info">
           <div class="store-hero-kicker">${identityPill(seller)}<span>${escapeHtml(store.handle)}</span></div>
           <h1>${escapeHtml(store.name)}</h1>

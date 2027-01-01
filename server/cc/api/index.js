@@ -11,6 +11,7 @@ const asyncHandler = require('./asyncHandler');
 const auth = require('./auth');
 const listings = require('./listings');
 const images = require('./images');
+const storePhotos = require('./storePhotos');
 const sellers = require('./sellers');
 const stores = require('./stores');
 const orders = require('./orders');
@@ -112,6 +113,21 @@ router.post(
   asyncHandler(images.authorize),
   express.raw({ type: ['image/*', 'application/octet-stream'], limit: images.MAX_IMAGE_BYTES }),
   asyncHandler(images.upload)
+);
+
+router.put(
+  '/store-header',
+  asyncHandler(images.authorize),
+  express.raw({ type: ['image/*'], limit: storePhotos.MAX_HEADER_BYTES }),
+  asyncHandler(storePhotos.uploadHeader)
+);
+router.delete('/store-header', asyncHandler(storePhotos.removeHeader));
+router.get('/store-headers/:userId', asyncHandler(storePhotos.showHeader));
+router.put(
+  '/profile-photo',
+  asyncHandler(images.authorize),
+  express.raw({ type: ['image/*'], limit: images.MAX_IMAGE_BYTES }),
+  asyncHandler(storePhotos.uploadProfilePhoto)
 );
 
 router.get('/sellers', asyncHandler(sellers.list));
