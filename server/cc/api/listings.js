@@ -441,6 +441,14 @@ exports.availability = async (req, res) => {
   res.json(availabilityFor(listing, subtractBusy(windows, busy), start));
 };
 
+// Buyers are not shown pre-owned items, so none can be added or copied. Older ones can still
+// be edited, paused or deleted.
+const assertNotPreOwned = publicData => {
+  if (publicData.merchandiseType === 'resale') {
+    throw httpError(400, 'pre-owned-off', 'Pre-owned items cannot be listed on Campus Connect.');
+  }
+};
+
 /**
  * POST /api/cc/listings
  * Body: Campus Connect listing fields. draft: true keeps it unpublished.
@@ -465,6 +473,7 @@ exports.create = async (req, res) => {
     : undefined;
 
   const kind = attrs.publicData.kind;
+  assertNotPreOwned(attrs.publicData);
   if (kind === 'service') {
     attrs.availabilityPlan = openAvailabilityPlan();
   }
@@ -536,6 +545,9 @@ exports.update = async (req, res) => {
       ? String(before.storeId)
       : null;
   const attrs = toSharetribeAttrs({ ...before, ...fields, storeId }, { ownedStoreIds });
+  if (fields.merchandiseType === 'resale' && before.merchandiseType !== 'resale') {
+    assertNotPreOwned(attrs.publicData);
+  }
   const kind = attrs.publicData.kind;
   // Pausing or closing an event that is over must still work, so only check a changed event.
   const eventChanged = ['eventStartsAt', 'venue', 'hostConfirmed'].some(
@@ -636,6 +648,7 @@ exports.duplicate = async (req, res) => {
   delete publicData.tag;
   delete publicData.removed;
   delete publicData.awayPaused;
+  assertNotPreOwned(publicData);
   if (!storeIdsOf(user).includes(String(publicData.storeId || ''))) {
     publicData.storeId = null;
   }

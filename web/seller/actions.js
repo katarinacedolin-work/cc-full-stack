@@ -267,7 +267,6 @@ Object.assign(ACTIONS, {
 
   "seller-new-listing": () => {
     state.sellKind = null;
-    state.sellMerchandiseType = null;
     setView("seller-new");
   },
 
@@ -530,12 +529,11 @@ Object.assign(FORMS, {
     const listing = await api.createListing({
       ...fields,
       kind: state.sellKind,
-      merchandiseType: state.sellMerchandiseType,
+      merchandiseType: state.sellKind === "product" ? "new" : null,
       draft: asDraft
     });
     await load("listings");
     state.sellKind = null;
-    state.sellMerchandiseType = null;
     if (listing.kind === "service" && !asDraft) {
       openListingEditor(listing.id);
       showToast("Your service is live. Weekly hours control when buyers can book.");

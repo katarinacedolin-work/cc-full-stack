@@ -437,9 +437,8 @@ Object.assign(ACTIONS, {
   },
   /* Selling — "start-selling" lives in shared/sell-onboard.js and opens the application form. */
 
-  "choose-sell-kind": update((target) => ({ sellKind: target.dataset.kind, sellMerchandiseType: target.dataset.kind === "product" ? state.sellMerchandiseType : null })),
-  "choose-merchandise-type": update((target) => ({ sellMerchandiseType: target.dataset.merchandiseType })),
-  "cancel-sell": update(() => ({ sellKind: null, sellMerchandiseType: null }))
+  "choose-sell-kind": update((target) => ({ sellKind: target.dataset.kind })),
+  "cancel-sell": update(() => ({ sellKind: null }))
 });
 
 /* ---------- Forms ---------- */
@@ -555,9 +554,9 @@ Object.assign(FORMS, {
   },
 
   "publish-listing": async (fields) => {
-    const listing = await api.createListing({ ...fields, kind: state.sellKind, merchandiseType: state.sellMerchandiseType });
+    const listing = await api.createListing({ ...fields, kind: state.sellKind, merchandiseType: state.sellKind === "product" ? "new" : null });
     await load("listings");
-    Object.assign(state, { sellKind: null, sellMerchandiseType: null });
+    Object.assign(state, { sellKind: null });
     await openListing(listing.id);
     showToast("Your listing is live.");
   }

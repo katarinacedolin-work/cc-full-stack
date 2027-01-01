@@ -327,8 +327,9 @@ exports.toSharetribeAttrs = (fields, { currency = 'USD', ownedStoreIds } = {}) =
   };
 
   if (kind === 'product') {
-    publicData.merchandiseType = fields.merchandiseType || 'resale';
-    publicData.condition = fields.condition || 'Good condition';
+    publicData.merchandiseType = fields.merchandiseType || 'new';
+    publicData.condition =
+      fields.condition || (publicData.merchandiseType === 'new' ? 'New' : 'Good condition');
     // || would treat 0 as missing and save a sold-out product as still in stock.
     publicData.quantityAvailable = wholeQuantity(fields.quantityAvailable ?? fields.quantity, 1);
   }

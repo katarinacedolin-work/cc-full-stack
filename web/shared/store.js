@@ -91,7 +91,6 @@ const NAVIGATION_DEFAULTS = {
   selectedAgentId: null,
   selectedApartmentId: null,
   sellKind: null,
-  sellMerchandiseType: null,
   /* Post forms on the boards close when someone leaves the page, so they never come back half-open. */
   jobFormOpen: false,
   housingFormOpen: false,

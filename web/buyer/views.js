@@ -1198,30 +1198,20 @@ function sellOption(kind, iconClass, iconName, title, detail) {
 
 function sellView() {
   const hasType = Boolean(state.sellKind);
-  const productTypeChosen = state.sellKind !== "product" || Boolean(state.sellMerchandiseType);
-  const prompt = state.sellKind === "product" ? "Choose how this item is being sold." : "Start with the kind of listing.";
-  const form = hasType && productTypeChosen
+  const form = hasType
     ? sellForm(state.sellKind)
-    : `<div class="empty-state sell-start-state"><div class="empty-shape">${icon("store", 26)}</div><h3>${prompt}</h3><p class="muted">We will keep the form focused on the details a buyer needs.</p></div>`;
+    : `<div class="empty-state sell-start-state"><div class="empty-shape">${icon("store", 26)}</div><h3>Start with the kind of listing.</h3><p class="muted">We will keep the form focused on the details a buyer needs.</p></div>`;
   return `<section class="sell-hero"><div class="eyebrow">Seller tools</div><h1>What are you good at?</h1><button class="primary-button" data-action="open-verified">You are student verified ${icon("verified")}</button></section>
     <section class="section">
-      <div class="eyebrow">Step 1 of ${state.sellKind === "product" ? "3" : "2"}</div>
+      <div class="eyebrow">Step 1 of 2</div>
       <h2>Choose what you are listing.</h2>
       <div class="sell-options">
         ${sellOption("service", "coral", "calendar", "A service", "Something someone books time for")}
         ${sellOption("product", "butter", "bag", "A product", "Something someone buys for pickup")}
         ${sellOption("ticket", "lilac", "ticket", "Tickets to an event", "For an event you are hosting. Buyers get a code you scan at the door")}
       </div>
-      ${state.sellKind === "product" ? sellProductTypeChooser() : ""}
       ${form}
     </section>`;
-}
-
-function sellProductTypeChooser() {
-  return `<div class="sell-product-type"><div class="eyebrow">Step 2 of 3</div><h3>How are you selling this item?</h3><p class="muted small">This helps buyers understand what they are browsing before they open a listing.</p><div class="sell-options sell-product-options">
-    <button type="button" class="sell-option ${state.sellMerchandiseType === "new" ? "selected" : ""}" data-action="choose-merchandise-type" data-merchandise-type="new"><span class="sell-option-icon lilac">${icon("sparkles", 24)}</span><span><strong>New & student-made</strong><span class="muted small">Something you made, designed, stocked new or make to order</span></span></button>
-    <button type="button" class="sell-option ${state.sellMerchandiseType === "resale" ? "selected" : ""}" data-action="choose-merchandise-type" data-merchandise-type="resale"><span class="sell-option-icon mint">${icon("bag", 24)}</span><span><strong>Pre-owned</strong><span class="muted small">Something previously owned that you are reselling</span></span></button>
-  </div></div>`;
 }
 
 const optionTags = (values) => values.map((value) => `<option>${value}</option>`).join("");
@@ -1255,29 +1245,24 @@ function sellTicketForm() {
 function sellForm(kind) {
   if (kind === "ticket") return sellTicketForm();
   const service = kind === "service";
-  const isNewProduct = !service && state.sellMerchandiseType === "new";
   const categories = service
     ? ["Learn", "Create", "Beauty", "Help", "Tech", "Events"]
-    : isNewProduct
-      ? ["Student-made", "Create", "Tech", "Beauty", "Clothing", "Other"]
-      : ["Furniture", "Clothing", "Textbooks", "Tech", "Dorm", "Other"];
-  const conditions = isNewProduct ? ["New", "Made to order", "Digital download"] : ["Like new", "Good condition", "Fair condition"];
-  const stepLabel = service ? "Step 2 of 2" : "Step 3 of 3";
-  const heading = service ? "Make the offer clear." : isNewProduct ? "Show buyers what makes it original." : "Give it a good second home.";
-  const titlePlaceholder = service ? "e.g. Beginner guitar lesson" : isNewProduct ? "e.g. Hand-painted campus tote" : "e.g. White desk chair";
-  const descriptionPlaceholder = isNewProduct ? "What did you make or source, and what should a buyer know?" : "What should another student know before they choose this?";
-  const descriptionNote = isNewProduct
-    ? "Explain materials, what is included and whether it is ready now or made to order."
-    : "Use real details, clear expectations and an honest condition and handoff plan.";
+    : ["Student-made", "Create", "Tech", "Beauty", "Clothing", "Other"];
+  const heading = service ? "Make the offer clear." : "Show buyers what makes it original.";
+  const titlePlaceholder = service ? "e.g. Beginner guitar lesson" : "e.g. Hand-painted campus tote";
+  const descriptionPlaceholder = service ? "What should another student know before they choose this?" : "What did you make or source, and what should a buyer know?";
+  const descriptionNote = service
+    ? "Use real details, clear expectations and an honest handoff plan."
+    : "Explain materials, what is included and whether it is ready now or made to order.";
   const kindFields = service
     ? `<div class="field"><label for="listing-duration">Duration</label><select id="listing-duration" name="duration">${optionTags(["30 min", "45 min", "60 min", "90 min"])}</select></div>`
-    : `<div class="field"><label for="listing-quantity">Quantity</label><input id="listing-quantity" name="quantity" type="number" min="1" value="1" /></div><div class="field"><label for="listing-condition">${isNewProduct ? "Availability" : "Condition"}</label><select id="listing-condition" name="condition">${optionTags(conditions)}</select></div>`;
+    : `<div class="field"><label for="listing-quantity">Quantity</label><input id="listing-quantity" name="quantity" type="number" min="1" value="1" /></div><div class="field"><label for="listing-condition">Availability</label><select id="listing-condition" name="condition">${optionTags(["New", "Made to order", "Digital download"])}</select></div>`;
   const submitButtons = IS_SELLER
     ? `<button class="primary-button" type="submit" name="intent" value="publish">Publish listing ${icon("arrow")}</button><button class="ghost-button" type="submit" name="intent" value="draft">Save as draft</button><button class="ghost-button" type="button" data-view="seller-listings">Cancel</button>`
     : `<button class="primary-button" type="submit">Publish listing ${icon("arrow")}</button><button class="ghost-button" type="button" data-action="cancel-sell">Cancel</button>`;
   return `<form class="form-card" data-form="publish-listing">
-    <div class="progress-steps"><span class="progress-step active"></span><span class="progress-step active"></span>${service ? "" : `<span class="progress-step active"></span>`}</div>
-    <div class="eyebrow">${stepLabel} · ${service ? "Service details" : merchandiseTypeLabel(state.sellMerchandiseType)}</div>
+    <div class="progress-steps"><span class="progress-step active"></span><span class="progress-step active"></span></div>
+    <div class="eyebrow">Step 2 of 2 · ${service ? "Service details" : "Product details"}</div>
     <h3>${heading}</h3>
     <div class="form-grid">
       <div class="field full"><label for="listing-title">Title</label><input id="listing-title" name="title" required maxlength="70" placeholder="${titlePlaceholder}" /></div>

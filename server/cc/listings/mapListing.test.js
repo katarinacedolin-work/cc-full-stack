@@ -129,6 +129,11 @@ describe('toSharetribeAttrs', () => {
     });
   });
 
+  it('treats a product with no type as new', () => {
+    const attrs = toSharetribeAttrs({ kind: 'product', title: 'Tote', description: 'x', price: 5 });
+    expect(attrs.publicData).toMatchObject({ merchandiseType: 'new', condition: 'New' });
+  });
+
   it('keeps a sold-out quantity of zero', () => {
     const soldOut = toSharetribeAttrs({
       kind: 'product',

@@ -154,3 +154,16 @@ describe('listing prices', () => {
     expect(sdk.ownListings.update).toHaveBeenCalled();
   });
 });
+
+describe('pre-owned listings', () => {
+  beforeEach(() => getSdk.mockReset());
+
+  it('cannot be created', async () => {
+    const sdk = sdkFor({ payoutsReady: true });
+    const body = { title: 'Desk', description: 'Used', price: 30, kind: 'product' };
+    await expect(
+      listings.create({ body: { ...body, merchandiseType: 'resale' } }, mockRes())
+    ).rejects.toMatchObject({ status: 400, code: 'pre-owned-off' });
+    expect(sdk.ownListings.createDraft).not.toHaveBeenCalled();
+  });
+});

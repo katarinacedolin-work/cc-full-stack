@@ -739,10 +739,7 @@
 .sell-option-icon.butter { background: var(--butter); }
 .sell-option-icon.lilac { background: var(--lilac); }
 .sell-option-icon.mint { background: var(--mint); }
-.sell-product-type { margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--line); }
-.sell-product-type h3 { margin-bottom: 6px; }
-.sell-product-options { margin-top: 16px; }
-.sell-product-type + .form-card, .sell-options + .form-card { margin-top: 20px; }
+.sell-options + .form-card { margin-top: 20px; }
 .sell-start-state { min-height: 220px; margin-top: 18px; }
 .sell-hero-ghost { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.24); color: #fff; }
 .sell-hero-ghost:hover { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.4); }
