@@ -16,8 +16,8 @@
   height: 168px;
   overflow: hidden;
   border-radius: 22px;
-  /* The blue of the photo's sky, so it carries on past the picture's left edge. */
-  background: linear-gradient(#4b7fba, #86aed8);
+  /* The photo's own sky, so it carries on past the picture's left edge. */
+  background: linear-gradient(#4394ed, #71b7fd);
 }
 /* A white wash from the left, like the first version of this card: pale behind the words, clear over the building. */
 .today-card::after {
@@ -93,8 +93,8 @@
   width: auto;
   max-width: none;
   height: 100%;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 30%);
 }
 .home-section { margin-top: 24px; }
 .home-section .section-header-shelf { align-items: center; flex-direction: row; margin-bottom: 12px; }
