@@ -154,6 +154,36 @@ describe('stores.upsert', () => {
     });
   });
 
+  it('gives an approved seller a starting store and saves it on first edit', async () => {
+    const approved = {
+      ...signedInUser,
+      attributes: {
+        ...signedInUser.attributes,
+        profile: { displayName: 'Maya Chen', publicData: {}, metadata: { seller: true } },
+      },
+    };
+    getSdk.mockReturnValue({
+      currentUser: {
+        show: jest.fn().mockResolvedValue({ data: { data: approved } }),
+        updateProfile,
+      },
+    });
+
+    const listed = mockRes();
+    await stores.list({ query: { mine: '1' } }, listed);
+    const [starting] = listed.json.mock.calls[0][0].stores;
+    expect(starting).toMatchObject({ id: 'seller-user-1', name: 'Maya Chen', isDefault: true });
+    expect(updateProfile).not.toHaveBeenCalled();
+
+    const saved = mockRes();
+    await stores.upsert({ params: { id: starting.id }, body: { name: 'Maya Prints' } }, saved);
+    expect(saved.json.mock.calls[0][0].store).toMatchObject({
+      name: 'Maya Prints',
+      isDefault: true,
+    });
+    expect(updateProfile.mock.calls[0][0].publicData.stores).toHaveLength(1);
+  });
+
   it('refuses to create a store and does not write the profile', async () => {
     await expect(
       stores.upsert({ params: { id: 'new-store' }, body: { name: 'New shop' } }, mockRes())

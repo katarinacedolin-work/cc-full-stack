@@ -200,3 +200,4 @@ exports.RESPONSE_GOALS = RESPONSE_GOALS;
 exports.toSeller = toSeller;
 exports.cleanProfile = cleanProfile;
 exports.isDevTestAccount = isDevTestAccount;
+exports.isSeller = isSeller;

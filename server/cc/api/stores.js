@@ -99,33 +99,36 @@ const toStore = (store, seller) => {
     reviewsSample: [],
     sellerId: seller?.id?.uuid || '',
     sellerName: profile.displayName || '',
+    // The store every approved seller starts with holds all of their listings, saved or not.
+    ...(String(store.id) === startingStoreId(seller) ? { isDefault: true } : {}),
   };
 };
+
+const startingStoreId = seller => (seller?.id?.uuid ? `seller-${seller.id.uuid}` : null);
 
 const MAX_LISTING_PAGES = 10;
 
 /**
- * The store shown for a seller who has published listings but has no saved store, such as
- * someone who signed up through Sharetribe. It holds all of that seller's listings.
+ * The store an approved seller has before they save any changes to it, such as someone who signed
+ * up through Sharetribe. It holds all of that seller's listings.
  */
-const defaultStore = seller => {
+const defaultStore = (seller, missing = 'Not added yet') => {
   const profile = seller.attributes?.profile || {};
   const publicData = profile.publicData || {};
-  const missing = 'Not added yet';
-  return {
-    ...toStore(
-      {
-        id: `seller-${seller.id.uuid}`,
-        name: profile.displayName || 'Student store',
-        handle: publicData.handle || '',
-        about: publicData.bio || profile.bio || '',
-        policies: { cancellation: missing, pickup: missing, hours: missing },
-      },
-      seller
-    ),
-    isDefault: true,
-  };
+  return toStore(
+    {
+      id: startingStoreId(seller),
+      name: (profile.displayName || 'Student store').slice(0, LIMITS.name),
+      handle: publicData.handle || '',
+      about: publicData.bio || profile.bio || '',
+      policies: { cancellation: missing, pickup: missing, hours: missing },
+    },
+    seller
+  );
 };
+
+/** Approved the same way Seller Hub is. Required here because sellers.js also requires this file. */
+const isApprovedSeller = (sdk, user) => require('./sellers').isSeller(sdk, user);
 
 /** The stores of everyone with a published listing. */
 const publicStores = async sdk => {
@@ -154,7 +157,7 @@ const publicStores = async sdk => {
 
 /**
  * GET /api/cc/stores
- * Every seller's store, for buyers. With mine=1, only the signed-in seller's saved stores.
+ * Every seller's store, for buyers. With mine=1, only the signed-in seller's store.
  */
 exports.list = async (req, res) => {
   if (req.query?.mine !== '1') {
@@ -162,8 +165,14 @@ exports.list = async (req, res) => {
     return;
   }
   try {
-    const { user } = await requireUser(req, res);
-    res.json({ stores: storesOf(user).map(store => toStore(store, user)) });
+    const { sdk, user } = await requireUser(req, res);
+    const saved = storesOf(user).map(store => toStore(store, user));
+    if (saved.length === 0 && (await isApprovedSeller(sdk, user))) {
+      // Blank policies, so the store editor opens with empty fields.
+      res.json({ stores: [defaultStore(user, '')] });
+      return;
+    }
+    res.json({ stores: saved });
   } catch (e) {
     if (e.status === 401 || e.code === 'not-verified') {
       res.json({ stores: [] });
@@ -278,8 +287,8 @@ const applyStoreChanges = (current, body) => {
 
 /**
  * PUT /api/cc/stores/:id
- * Updates one store already on the signed-in seller's profile.
- * Regular students cannot create a store; selling starts with an application.
+ * Updates the signed-in seller's store. The first save of an approved seller's starting store
+ * adds it to their profile. Regular students cannot create a store; selling starts with an application.
  * Body fields are optional on an existing store, so an announcement can be posted on its own.
  */
 exports.upsert = async (req, res) => {
@@ -288,7 +297,16 @@ exports.upsert = async (req, res) => {
   const body = req.body || {};
   const id = req.params.id;
   const existing = storesOf(user);
-  const current = existing.find(store => store.id === id);
+  let current = existing.find(store => store.id === id);
+  const firstSave =
+    !current &&
+    existing.length === 0 &&
+    id === startingStoreId(user) &&
+    (await isApprovedSeller(sdk, user));
+  if (firstSave) {
+    const { name, handle, about } = defaultStore(user, '');
+    current = { id, name, handle, about, policies: {}, collections: [] };
+  }
   if (!current) {
     throw httpError(
       403,
@@ -298,7 +316,7 @@ exports.upsert = async (req, res) => {
   }
 
   const next = applyStoreChanges(current, body);
-  const stores = existing.map(store => (store.id === id ? next : store));
+  const stores = firstSave ? [next] : existing.map(store => (store.id === id ? next : store));
 
   await sdk.currentUser.updateProfile({
     publicData: {

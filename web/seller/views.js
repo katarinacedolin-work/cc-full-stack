@@ -786,7 +786,7 @@ function storeManageCard(store) {
 
 function sellerStoresView() {
   const store = myStore();
-  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No store on this profile.</h3><p class="muted">Stores are set up after a seller application is approved.</p>${sellerApplyLink("Apply to sell", "primary-button")}</div>`;
+  if (!store) return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store." })}<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>Your store didn't load.</h3><p class="muted">Reload the page to try again.</p><div class="button-row"><button class="primary-button" data-action="reload">Reload</button></div></div>`;
   return `${sellerHeader({ eyebrow: "Seller Hub", title: "Your store", sub: "A profile has one store, and every listing lives here." })}
     <div class="store-manage-grid store-manage-single">${storeManageCard(store)}</div>`;
 }
