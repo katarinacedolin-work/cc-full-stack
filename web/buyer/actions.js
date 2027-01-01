@@ -393,12 +393,32 @@ Object.assign(ACTIONS, {
     housingPhotoUploading: false,
     housingPhotoRemoved: false,
   })),
-  /* Takes down one of your own posts: a job, a place or a ticket post. */
-  "remove-board-post": async (target) => {
+  /* Deletes one of your own posts: a job, a place or a ticket post. */
+  "delete-board-post": (target) => {
+    const { id, kind } = target.dataset;
+    renderModal(`<div class="eyebrow">Delete post</div><h2>Delete this post?</h2><p class="muted">It comes off the board for everyone. Messages about it stay in your Inbox.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Keep it</button><button class="danger-button" data-action="confirm-delete-board-post" data-kind="${escapeHtml(kind)}" data-id="${escapeHtml(id)}">${icon("trash")} Delete</button></div>`);
+  },
+  "confirm-delete-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
+    closeModal();
     Object.assign(state, { selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null });
     await refresh(BOARD_DATA[target.dataset.kind]);
-    showToast("Your post is off the board.");
+    showToast("Your post was deleted.");
+  },
+
+  /* Deletes your own listing from its marketplace page. The Seller Hub has the same button. */
+  "delete-own-listing": (target) => {
+    const listing = getListing(target.dataset.id);
+    if (!listing) return;
+    renderModal(`<div class="eyebrow">Delete listing</div><h2>Delete “${escapeHtml(listing.title)}”?</h2><p class="muted">It disappears from your store. Past orders stay in your history.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Keep it</button><button class="danger-button" data-action="confirm-delete-own-listing" data-id="${escapeHtml(listing.id)}">${icon("trash")} Delete</button></div>`);
+  },
+  "confirm-delete-own-listing": async (target) => {
+    const listing = getListing(target.dataset.id);
+    await api.deleteListing(target.dataset.id);
+    closeModal();
+    await refresh("listings", "stores");
+    setView(listing?.kind === "ticket" ? "tickets" : listing?.kind === "product" ? "shop" : "book", { selectedListingId: null, detailReturn: null });
+    showToast("Your listing was deleted.");
   },
 
   /* Tickets */

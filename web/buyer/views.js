@@ -449,7 +449,9 @@ function listingDetailView(listing) {
   return `<div class="page-top-row"><button class="back-button" data-action="back-from-detail">${icon("chevron-left")} Back to ${backLabel}</button><div class="button-row"><button class="ghost-button" data-action="share" data-path="listing/${listing.id}">${icon("share")} Share</button></div></div>
     <div class="detail-layout"><div class="detail-gallery">${listingVisual(listing, true)}</div>
       <div class="detail-copy"><div class="eyebrow">${ticket ? kindLabel : `${escapeHtml(listing.category)} · ${kindLabel}`}</div><h1>${escapeHtml(listing.title)}</h1>${ticket ? `<p class="ticket-detail-when">${escapeHtml(ticketSchedule(listing))}</p>` : ""}<p class="lede">${escapeHtml(listing.description)}</p>
-        <div class="detail-actions"><button class="primary-button" data-action="start-checkout" data-id="${listing.id}" ${unavailable ? "disabled" : ""}>${buyLabel} ${unavailable ? "" : icon("arrow")}</button><button class="icon-button" data-action="message-seller" data-seller="${listing.sellerId}" data-listing="${listing.id}" aria-label="Message seller">${icon("chat")}</button></div>
+        ${listing.sellerId === myId()
+          ? `<p class="muted" style="margin: 23px 0 12px">This is your listing.</p><div class="detail-actions"><button class="danger-button" data-action="delete-own-listing" data-id="${listing.id}">${icon("trash")} Delete</button></div>`
+          : `<div class="detail-actions"><button class="primary-button" data-action="start-checkout" data-id="${listing.id}" ${unavailable ? "disabled" : ""}>${buyLabel} ${unavailable ? "" : icon("arrow")}</button><button class="icon-button" data-action="message-seller" data-seller="${listing.sellerId}" data-listing="${listing.id}" aria-label="Message seller">${icon("chat")}</button></div>`}
         ${sellerCard}
         ${detailBlock}
       </div>
@@ -823,7 +825,7 @@ function boardInquiryDetail(kind, item) {
   const backButton = (content, className) => `<button class="${className}" data-action="close-board-item">${content}</button>`;
   const facts = item.facts.map(([label, value]) => `<div class="info-row info-row-line"><span class="trust-icon">${icon("check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`).join("");
   const messageAction = item.mine
-    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="ghost-button" data-action="remove-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
+    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="danger-button" data-action="delete-board-post" data-kind="${kind}" data-id="${item.id}">${icon("trash")} Delete</button></div>`
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
   const others = (job ? data.jobs : data.housing).filter((entry) => entry.id !== item.id).slice(0, 8);
   const more = others.length
@@ -845,7 +847,7 @@ function jobPostForm(job) {
   return `<form class="form-card job-post-form" data-form="${editing ? "edit-job" : "post-job"}"${editing ? ` data-id="${escapeHtml(job.id)}"` : ""}>
     <div class="eyebrow">${editing ? "Edit job" : "Post a job"}</div>
     <h3>${editing ? "Update this job." : "Put a job on the board."}</h3>
-    <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
+    <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you delete it.</p>
     <div class="form-grid">
       <div class="field"><label for="job-title">Job title</label><input id="job-title" name="title" required maxlength="60" placeholder="e.g. Move-in helper" value="${escapeHtml(job?.title || "")}" /></div>
       <div class="field"><label for="job-where">Where</label><input id="job-where" name="where" required maxlength="60" placeholder="e.g. Tenochca" value="${escapeHtml(job?.kicker || "")}" /></div>
@@ -947,7 +949,7 @@ function housingPostForm(home) {
   return `<form class="form-card job-post-form" data-form="${editing ? "edit-housing" : "post-housing"}"${editing ? ` data-id="${escapeHtml(home.id)}"` : ""}>
     <div class="eyebrow">${editing ? "Edit place" : "Post a place"}</div>
     <h3>${editing ? "Update this room or sublease." : "Put a room or sublease on the board."}</h3>
-    <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you take it down.</p>
+    <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you delete it.</p>
     <div class="form-grid">
       <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" value="${escapeHtml(home?.title || "")}" /></div>
       <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" value="${escapeHtml(home?.kicker || "")}" /></div>
@@ -1064,10 +1066,10 @@ function ticketPostForm(kind) {
   </form>`;
 }
 
-/** Someone else's post has a button that opens a private conversation in the Inbox. Your own has one that takes it down. */
+/** Someone else's post has a button that opens a private conversation in the Inbox. Your own has one that deletes it. */
 function ticketBubble(post) {
   const button = post.mine
-    ? `<button type="button" class="ticket-dm-button" data-action="remove-board-post" data-kind="ticket" data-id="${escapeHtml(post.id)}" aria-label="Take down your post">${icon("close", 15)}</button>`
+    ? `<button type="button" class="ticket-dm-button" data-action="delete-board-post" data-kind="ticket" data-id="${escapeHtml(post.id)}" aria-label="Delete your post">${icon("trash", 15)}</button>`
     : `<button type="button" class="ticket-dm-button" data-action="message-board-item" data-id="${escapeHtml(post.id)}" aria-label="Message ${escapeHtml(post.name)}">${icon("send", 15)}</button>`;
   return `<div class="message ${post.mine ? "me" : "them"} ticket-post">
     <span class="ticket-post-copy"><span class="ticket-post-name">${escapeHtml(post.name)}</span><span>${escapeHtml(ticketPostLine(post))}</span></span>
