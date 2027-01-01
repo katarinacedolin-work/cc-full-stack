@@ -251,7 +251,8 @@ const api = (() => {
       const byId = new Map(others.map((seller) => [seller.id, seller]));
       // Seller Hub opens only when the server says this account is a seller, whatever it has listed.
       if (!mine && document.body.dataset.mode === "seller") return [];
-      if (mine) byId.set(mine.id, mine);
+      // Anyone with a listing is in this list, so only this flag says the account is an approved seller.
+      if (mine) byId.set(mine.id, { ...mine, approved: true });
       return [...byId.values()];
     },
 

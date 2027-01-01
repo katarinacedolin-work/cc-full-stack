@@ -1184,7 +1184,7 @@ function youView() {
       <button class="quick-action" data-action="open-help"><span class="trust-icon">${icon("help")}</span><strong>Get help</strong><span>Support and safety</span></button>
     </div>
   </section>
-  ${getSeller(myId())
+  ${getSeller(myId())?.approved
     ? `<section class="section sell-hero profile-sell-hero"><div class="eyebrow">Seller Hub</div><h2>Manage your store, listings and orders.</h2><div class="button-row"><button class="primary-button" data-action="switch-mode">Open Seller Hub ${icon("arrow")}</button></div></section>`
     : `<section class="section sell-hero profile-sell-hero"><div class="eyebrow">Apply to sell</div><h2>Join campus sellers and start earning.</h2><div class="button-row">${sellerApplyLink("Apply to sell", "primary-button")}</div></section>`}`;
 }
