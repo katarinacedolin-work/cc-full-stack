@@ -421,6 +421,8 @@
 .detail-copy .price { display: block; margin-top: 14px; font-size: 28px; }
 .detail-actions { display: flex; gap: 10px; margin: 23px 0; }
 .detail-actions .primary-button { flex: 1; }
+.detail-actions > [data-action="edit-board-post"], .detail-actions > [data-action="delete-board-post"] { min-height: 48px; padding-inline: 16px; border-radius: 11px; font-size: 15px; }
+.danger-button.solid { border-color: var(--danger); background: var(--danger); color: #fff; }
 .seller-card:has(> .seller-card-main) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .seller-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
 .seller-card-main { display: flex; align-items: center; gap: 12px; min-width: 0; }

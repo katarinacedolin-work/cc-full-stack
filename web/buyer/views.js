@@ -801,7 +801,7 @@ function contentBoardCard(item, action, { picture = true } = {}) {
 }
 
 /** The job facts that have their own icon. The rest keep the check mark. */
-const FACT_ICONS = { Where: "pin", Schedule: "clock", Pay: "dollar" };
+const FACT_ICONS = { Where: "pin", Schedule: "clock", Pay: "dollar", Dates: "calendar", Rent: "dollar", Type: "home" };
 
 function factRow([label, value]) {
   return `<div class="info-row info-row-line"><span class="trust-icon">${icon(FACT_ICONS[label] || "check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`;
@@ -824,7 +824,7 @@ function boardInquiryDetail(kind, item) {
   const backButton = (content, className) => `<button class="${className}" data-action="close-board-item">${content}</button>`;
   const facts = item.facts.map(factRow).join("");
   const messageAction = item.mine
-    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="danger-button" data-action="delete-board-post" data-kind="${kind}" data-id="${item.id}">${icon("trash")} Delete</button></div>`
+    ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="ghost-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">${icon("edit")} Edit</button><button class="danger-button solid" data-action="delete-board-post" data-kind="${kind}" data-id="${item.id}">Take down</button></div>`
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
   const others = (job ? data.jobs : data.housing).filter((entry) => entry.id !== item.id).slice(0, 8);
   const more = others.length

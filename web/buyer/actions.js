@@ -396,14 +396,14 @@ Object.assign(ACTIONS, {
   /* Deletes one of your own posts: a job, a place or a ticket post. */
   "delete-board-post": (target) => {
     const { id, kind } = target.dataset;
-    renderModal(`<div class="eyebrow">Delete post</div><h2>Delete this post?</h2><p class="muted">It comes off the board for everyone. Messages about it stay in your Inbox.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Keep it</button><button class="danger-button" data-action="confirm-delete-board-post" data-kind="${escapeHtml(kind)}" data-id="${escapeHtml(id)}">${icon("trash")} Delete</button></div>`);
+    renderModal(`<div class="eyebrow">Take down post</div><h2>Take down your post?</h2><p class="muted">It comes off the board for everyone. Messages about it stay in your Inbox.</p><div class="modal-actions"><button class="ghost-button" data-action="close-modal">Keep it</button><button class="danger-button solid" data-action="confirm-delete-board-post" data-kind="${escapeHtml(kind)}" data-id="${escapeHtml(id)}">Take down</button></div>`);
   },
   "confirm-delete-board-post": async (target) => {
     await api.removeBoardPost(target.dataset.id);
     closeModal();
     Object.assign(state, { selectedJobId: null, selectedCampusJobId: null, selectedHousingId: null });
     await refresh(BOARD_DATA[target.dataset.kind]);
-    showToast("Your post was deleted.");
+    showToast("Your post is off the board.");
   },
 
   /* Deletes your own listing from its marketplace page. The Seller Hub has the same button. */
