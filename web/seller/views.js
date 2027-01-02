@@ -779,23 +779,23 @@ const PROFILE_MENU = [
 
 const profileItemTarget = (item) => (item.view ? `data-view="${item.view}"` : `data-action="seller-set-profile-section" data-section="${item.id}"`);
 
-function profileMenuRow(attrs, iconName, label, hint = "", tag = "button") {
-  return `<${tag} ${tag === "button" ? 'type="button" ' : ""}class="profile-row" ${attrs}><span class="trust-icon">${icon(iconName)}</span><span class="profile-row-copy"><span>${label}</span>${hint ? `<span class="muted small">${escapeHtml(hint)}</span>` : ""}</span>${icon("chevron-right")}</${tag}>`;
+function profileMenuRow(attrs, iconName, label, tag = "button") {
+  return `<${tag} ${tag === "button" ? 'type="button" ' : ""}class="profile-row" ${attrs}><span class="trust-icon">${icon(iconName)}</span><span class="profile-row-label">${label}</span>${icon("chevron-right")}</${tag}>`;
 }
 
 /** The phone's version of the sidebar: a page of its own, laid out like a phone's settings. */
 function sellerProfileMenu(items) {
   const groups = PROFILE_MENU.map((group) => ({
     title: group.title,
-    rows: group.ids.map((id) => items.find((item) => item.id === id)).map((item) => profileMenuRow(profileItemTarget(item), item.icon, item.label, item.hint))
+    rows: group.ids.map((id) => items.find((item) => item.id === id)).map((item) => profileMenuRow(profileItemTarget(item), item.icon, item.label))
   }));
   groups[0].rows.push(profileMenuRow(`data-action="seller-preview-profile"`, "eye", "View public profile"));
   groups.push({
     title: "Help and legal",
     rows: [
       profileMenuRow(`data-action="open-help"`, "help", "Get help"),
-      profileMenuRow(`href="/privacy"`, "shield", "Privacy Policy", "", "a"),
-      profileMenuRow(`href="/terms"`, "list", "Terms of Use", "", "a")
+      profileMenuRow(`href="/privacy"`, "shield", "Privacy Policy", "a"),
+      profileMenuRow(`href="/terms"`, "list", "Terms of Use", "a")
     ]
   });
   return `<div class="profile-menu">

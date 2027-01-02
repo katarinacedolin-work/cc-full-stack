@@ -867,9 +867,8 @@ body.signed-out .mobile-bottom-nav { display: none; }
   .profile-group[hidden], .profile-row[hidden] { display: none; }
   .profile-group h2.eyebrow { margin: 0 0 8px 4px; font-family: inherit; font-size: 11px; }
   .profile-menu-card { overflow: hidden; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: #fff; }
-  .profile-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font-size: 15px; font-weight: 800; text-align: left; text-decoration: none; }
+  .profile-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font-size: 15px; font-weight: 800; text-align: left; text-decoration: none; }
   .profile-row:first-child { border-top: 0; }
-  .profile-row-copy .muted { font-weight: 400; }
-  .profile-row-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+  .profile-row-label { flex: 1; min-width: 0; }
   .profile-row > .svg-icon:last-child { color: var(--muted); }
 }
