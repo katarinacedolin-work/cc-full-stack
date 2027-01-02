@@ -81,6 +81,7 @@ function pageSnapshot() {
   const snapshot = { view: state.view };
   HISTORY_KEYS.forEach((key) => { snapshot[key] = state[key]; });
   snapshot.sellerOrderId = state.seller.selectedOrderId;
+  snapshot.profileSection = state.seller.profileSection;
   return snapshot;
 }
 
@@ -89,7 +90,7 @@ function recordHistory(from) {
   if (AUTH_VIEW_NAMES.includes(state.view)) return;
   const snapshot = pageSnapshot();
   const current = historyEntries[historyIndex];
-  const samePage = current && ["view", "selectedOrderId", "sellerOrderId"].every((key) => current[key] === snapshot[key])
+  const samePage = current && ["view", "selectedOrderId", "sellerOrderId", "profileSection"].every((key) => current[key] === snapshot[key])
     && current.address === pageAddress();
   const replace = historyIndex < 0 || historyReplaceNext || samePage
     || (ONE_WAY_VIEWS.includes(from) && from !== state.view);
@@ -113,10 +114,11 @@ window.addEventListener("popstate", (event) => {
   /* Forward onto a payment step or editor that was left goes back to where it was. */
   if (saved && ONE_WAY_VIEWS.includes(saved.view)) return history.back();
   closeModal();
-  const { view, address, sellerOrderId, ...selection } = saved || { view: HOME_VIEW, sellerOrderId: null };
+  const { view, address, sellerOrderId, profileSection, ...selection } = saved || { view: HOME_VIEW, sellerOrderId: null };
   if (saved) historyIndex = event.state.index;
   Object.assign(state, NAVIGATION_DEFAULTS, selection, { view, notificationsOpen: false });
   state.seller.selectedOrderId = sellerOrderId;
+  state.seller.profileSection = profileSection ?? null;
   render();
   window.scrollTo({ top: 0 });
 });

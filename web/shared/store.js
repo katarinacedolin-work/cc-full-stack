@@ -156,7 +156,8 @@ const state = {
     analyticsRange: 30,
     inboxFilter: "all",
     notificationsFilter: "all",
-    profileSection: "public",
+    /* null is the menu on a phone; a wide screen shows the public profile beside it. */
+    profileSection: null,
     reviewsFilter: "all",
     scanResult: null,
     doorEventId: null

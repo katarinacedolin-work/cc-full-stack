@@ -143,6 +143,7 @@ function toggleNotifications(open) {
 function navigate(view) {
   closeModal();
   Object.assign(state, NAVIGATION_DEFAULTS, { notificationsOpen: false });
+  if (view === "seller-profile") state.seller.profileSection = null;
   setView(view);
 }
 

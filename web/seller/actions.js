@@ -468,7 +468,10 @@ Object.assign(ACTIONS, {
     setView("seller-profile");
   },
 
-  "seller-set-profile-section": sellerUpdate((target) => ({ profileSection: target.dataset.section })),
+  "seller-set-profile-section": (target) => {
+    state.seller.profileSection = target.dataset.section;
+    setView("seller-profile");
+  },
 
   "seller-toggle-setting": async (target) => {
     const { key } = target.dataset;
@@ -791,4 +794,20 @@ document.addEventListener("change", (event) => {
     render();
     showToast("Photo saved.");
   });
+});
+
+/* The search box on the phone's profile menu hides the rows that don't match. */
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("[data-profile-search]")) return;
+  const query = event.target.value.trim().toLowerCase();
+  const menu = event.target.closest(".profile-menu");
+  menu.querySelectorAll(".profile-group").forEach((group) => {
+    let shown = 0;
+    group.querySelectorAll(".profile-row").forEach((row) => {
+      row.hidden = !row.textContent.toLowerCase().includes(query);
+      if (!row.hidden) shown += 1;
+    });
+    group.hidden = !shown;
+  });
+  menu.querySelector(".profile-none").hidden = Boolean(menu.querySelector(".profile-group:not([hidden])"));
 });

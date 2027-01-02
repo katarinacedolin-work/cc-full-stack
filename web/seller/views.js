@@ -171,7 +171,7 @@ function sellerDashboardView() {
     </div>
     <div class="seller-dash-grid">
       <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Needs attention</div><h2>Keep momentum.</h2></div><button class="text-button" data-view="seller-orders">View orders ${icon("arrow")}</button></div>${dashboardAttention()}</section>
-      <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Your storefront</div><h2>What buyers see.</h2></div><button class="text-button" data-view="seller-profile">Edit profile ${icon("arrow")}</button></div><div class="storefront-preview">${storefrontPreview(seller)}</div></section>
+      <section class="seller-card"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Your storefront</div><h2>What buyers see.</h2></div><button class="text-button" data-action="seller-set-profile-section" data-section="public">Edit profile ${icon("arrow")}</button></div><div class="storefront-preview">${storefrontPreview(seller)}</div></section>
     </div>
     <section class="seller-card recent-activity"><div class="seller-card-header seller-card-header-stack"><div><div class="eyebrow">Recent activity</div><h2>Orders moving through your shop.</h2></div><button class="text-button" data-view="seller-analytics">See earnings ${icon("arrow")}</button></div>${data.sellerOrders.length ? `<div class="recent-order-list">${data.sellerOrders.slice(0, 4).map(recentOrderRow).join("")}</div>` : `<p class="muted">No orders yet. New ones will show up here.</p>`}</section>`;
 }
@@ -756,7 +756,7 @@ function sellerCalendarRow() {
 
 function sellerProfileSection() {
   const seller = mySeller();
-  const section = state.seller.profileSection;
+  const section = state.seller.profileSection || "public";
   if (section === "verification") return sellerProfileVerification();
   if (section === "availability") return sellerAvailabilitySettings();
   if (section === "notifications") return `<div class="settings-group"><h2>What should reach you</h2><p class="muted small">These switches are for the bell at the top of the page. Campus Connect always emails you about your orders, and about messages on a listing or an order, so you never miss a buyer.</p>
@@ -770,9 +770,49 @@ function sellerProfileSection() {
   return sellerProfilePublic(seller);
 }
 
+const PROFILE_MENU = [
+  { title: "Your profile", ids: ["public", "verification"] },
+  { title: "How you sell", ids: ["availability", "notifications"] },
+  { title: "Money and feedback", ids: ["payouts", "reviews"] },
+  { title: "Your account", ids: ["account"] }
+];
+
+const profileItemTarget = (item) => (item.view ? `data-view="${item.view}"` : `data-action="seller-set-profile-section" data-section="${item.id}"`);
+
+function profileMenuRow(attrs, iconName, label, hint = "", tag = "button") {
+  return `<${tag} ${tag === "button" ? 'type="button" ' : ""}class="profile-row" ${attrs}><span class="trust-icon">${icon(iconName)}</span><span class="profile-row-copy"><span>${label}</span>${hint ? `<span class="muted small">${escapeHtml(hint)}</span>` : ""}</span>${icon("chevron-right")}</${tag}>`;
+}
+
+/** The phone's version of the sidebar: a page of its own, laid out like a phone's settings. */
+function sellerProfileMenu(items) {
+  const groups = PROFILE_MENU.map((group) => ({
+    title: group.title,
+    rows: group.ids.map((id) => items.find((item) => item.id === id)).map((item) => profileMenuRow(profileItemTarget(item), item.icon, item.label, item.hint))
+  }));
+  groups[0].rows.push(profileMenuRow(`data-action="seller-preview-profile"`, "eye", "View public profile"));
+  groups.push({
+    title: "Help and legal",
+    rows: [
+      profileMenuRow(`data-action="open-help"`, "help", "Get help"),
+      profileMenuRow(`href="/privacy"`, "shield", "Privacy Policy", "", "a"),
+      profileMenuRow(`href="/terms"`, "list", "Terms of Use", "", "a")
+    ]
+  });
+  return `<div class="profile-menu">
+    <div class="profile-bar"><button type="button" class="profile-back" data-view="seller-dashboard" aria-label="Back to dashboard">${icon("chevron-left", 24)}</button><h1>Profile</h1></div>
+    <label class="profile-search">${icon("search")}<input type="search" placeholder="Search" aria-label="Search settings" data-profile-search /></label>
+    ${groups.map((group) => `<section class="profile-group"><h2 class="eyebrow">${group.title}</h2><div class="profile-menu-card">${group.rows.join("")}</div></section>`).join("")}
+    <p class="profile-none muted" hidden>Nothing matches that search.</p>
+  </div>`;
+}
+
 function sellerProfileView() {
-  const nav = sellerProfileSections().map((item) => `<button type="button" class="settings-nav-item ${item.id === state.seller.profileSection ? "active" : ""}" ${item.view ? `data-view="${item.view}"` : `data-action="seller-set-profile-section" data-section="${item.id}"`}><span class="trust-icon">${icon(item.icon)}</span><span class="settings-nav-copy"><span class="settings-nav-label">${item.label}</span><span class="muted small">${escapeHtml(item.hint)}</span></span></button>`).join("");
-  return `<div class="settings-page">${sellerHeader({ eyebrow: "Seller Hub", title: "Profile", sub: "How you show up to buyers, plus your seller settings.", actions: `<button class="ghost-button" data-action="seller-preview-profile">${icon("eye")} View public profile</button>` })}
+  const section = state.seller.profileSection;
+  const items = sellerProfileSections();
+  const nav = items.map((item) => `<button type="button" class="settings-nav-item ${item.id === (section || "public") ? "active" : ""}" ${profileItemTarget(item)}><span class="trust-icon">${icon(item.icon)}</span><span class="settings-nav-copy"><span class="settings-nav-label">${item.label}</span><span class="muted small">${escapeHtml(item.hint)}</span></span></button>`).join("");
+  const title = items.find((item) => item.id === section)?.label;
+  return `<div class="settings-page profile-page ${section ? `is-section section-${section}` : "is-menu"}">${sellerHeader({ eyebrow: "Seller Hub", title: "Profile", sub: "How you show up to buyers, plus your seller settings.", actions: `<button class="ghost-button" data-action="seller-preview-profile">${icon("eye")} View public profile</button>` })}
+    ${section ? `<div class="profile-bar profile-section-bar"><button type="button" class="profile-back" data-view="seller-profile" aria-label="Back to profile">${icon("chevron-left", 24)}</button><h1>${title}</h1></div>` : sellerProfileMenu(items)}
     <div class="settings-layout"><aside class="settings-nav" aria-label="Profile sections">${nav}</aside><section class="settings-panel">${sellerProfileSection()}</section></div></div>`;
 }
 

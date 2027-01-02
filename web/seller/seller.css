@@ -841,3 +841,35 @@ body.signed-out .mobile-bottom-nav { display: none; }
 @media (max-width: 600px) {
   .settings-row.calendar-row { flex-direction: column; align-items: flex-start; }
 }
+
+/* The profile on a phone: the menu is a full-screen page, and each section opens on its own. */
+.profile-menu, .profile-section-bar { display: none; }
+@media (max-width: 680px) {
+  body:has(.profile-page) .desktop-header,
+  body:has(.profile-page) .mobile-bottom-nav,
+  body:has(.profile-page) .legal-footer { display: none; }
+  .profile-page > :first-child { display: none; }
+  .profile-menu { display: block; }
+  .profile-section-bar { display: grid; }
+  .profile-page.is-menu .settings-layout, .profile-page .settings-nav { display: none; }
+  .profile-page .settings-layout { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .profile-page .settings-panel { padding: 0; }
+  .profile-page.section-verification .settings-panel h2,
+  .profile-page.section-availability .settings-panel .settings-group > h2,
+  .profile-page.section-account .settings-panel h2 { display: none; }
+  .profile-bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin-bottom: 18px; }
+  .profile-bar h1 { margin: 0; font-size: 19px; text-align: center; }
+  .profile-back { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: inherit; }
+  .profile-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--muted); }
+  .profile-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 16px; }
+  .profile-search:focus-within { border-color: var(--cobalt); }
+  .profile-group { padding-top: 18px; }
+  .profile-group[hidden], .profile-row[hidden] { display: none; }
+  .profile-group h2.eyebrow { margin: 0 0 8px 4px; font-family: inherit; font-size: 11px; }
+  .profile-menu-card { overflow: hidden; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: #fff; }
+  .profile-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font-size: 15px; font-weight: 800; text-align: left; text-decoration: none; }
+  .profile-row:first-child { border-top: 0; }
+  .profile-row-copy .muted { font-weight: 400; }
+  .profile-row-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+  .profile-row > .svg-icon:last-child { color: var(--muted); }
+}
