@@ -787,7 +787,7 @@ function contentBoardCard(item, action, { picture = true } = {}) {
   const poster =
     picture && item.posterId
       ? `<span class="board-poster-mark">${personMark("span", "seller-avatar", item.initials, item.posterId)}</span>
-        <span class="job-poster-who"><span class="seller-name">${escapeHtml(item.poster)}</span>${studentVerifiedPill()}</span>`
+        <span class="poster-name"><span class="seller-name">${escapeHtml(item.poster)}</span>${identityMark({ verified: true })}</span>`
       : "";
   const face = `${visual}
       <span class="board-card-body">
@@ -811,7 +811,7 @@ function factRow([label, value]) {
 function studentJobCard(job) {
   const { amount, unit } = jobPayParts(job.price);
   return `<article class="job-row"><button type="button" class="job-row-button" data-action="open-job" data-id="${job.id}">
-      <span class="job-poster">${personMark("span", "seller-avatar", job.initials, job.posterId)}<span class="job-poster-who"><span class="seller-name">${escapeHtml(job.poster)}</span>${studentVerifiedPill()}</span></span>
+      <span class="job-poster">${personMark("span", "seller-avatar", job.initials, job.posterId)}<span class="poster-name"><span class="seller-name">${escapeHtml(job.poster)}</span>${identityMark({ verified: true })}</span></span>
       <span class="job-row-title job-poster-title">${escapeHtml(job.title)}</span>
       <span class="job-poster-meta">${escapeHtml([job.kicker, job.meta].filter(Boolean).join(" · "))}</span>
       <span class="job-row-foot"><span class="job-row-pay">${escapeHtml(amount)}${unit ? `<span class="job-row-unit"> ${escapeHtml(unit)}</span>` : ""}</span><span class="job-row-view">View job</span></span>
@@ -835,7 +835,7 @@ function boardInquiryDetail(kind, item) {
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
         <div class="detail-block board-role"><div class="board-description"><h3>Description</h3><p>${escapeHtml(item.summary)}</p></div><div class="board-facts"><h3>${job ? "The role" : "The place"}</h3>${facts}<div class="trust-note">Keep the conversation in the app. ${job ? "Pay and the schedule get confirmed in messages." : "Rent, dates, and a tour get confirmed in messages."}</div></div></div>
-        <div class="seller-card board-poster"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
+        <div class="seller-card board-poster"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="poster-name"><span class="seller-name">${escapeHtml(item.poster)}</span>${identityMark({ verified: true })}</div></div></div></div>
       </div>
     </div>
     ${more}`;
