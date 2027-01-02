@@ -7,6 +7,7 @@
 
 const express = require('express');
 const log = require('../../log');
+const hubCors = require('./hubCors');
 const asyncHandler = require('./asyncHandler');
 const auth = require('./auth');
 const listings = require('./listings');
@@ -63,6 +64,9 @@ const isSameSiteRequest = req => {
   ];
   return allowed.includes(origin);
 };
+
+// Before the checks below, so that the Hub can read their errors too.
+router.use(hubCors);
 
 router.use((req, res, next) => {
   // Answers here are about the signed-in student. Never keep them in a shared cache.
