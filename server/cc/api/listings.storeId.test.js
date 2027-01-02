@@ -61,6 +61,7 @@ const sdkFor = listing => {
   getSdk.mockReturnValue({
     currentUser: {
       show: jest.fn().mockResolvedValue({ data: { data: user, included: stripeIncluded } }),
+      updateProfile: jest.fn().mockResolvedValue({}),
     },
     ownListings: {
       createDraft,
@@ -119,14 +120,14 @@ describe('listing store ownership', () => {
     expect(createDraft).not.toHaveBeenCalled();
   });
 
-  it('saves a store on the seller profile and leaves a listing with no store unattached', async () => {
+  it('puts a new listing on the seller store when the form does not name one', async () => {
     const owned = sdkFor(ownListing('my-store'));
     await listings.create({ body: serviceFields('my-store') }, mockRes());
     expect(owned.createDraft.mock.calls[0][0].publicData.storeId).toBe('my-store');
 
     const plain = sdkFor(ownListing(null));
     await listings.create({ body: serviceFields() }, mockRes());
-    expect(plain.createDraft.mock.calls[0][0].publicData.storeId).toBeNull();
+    expect(plain.createDraft.mock.calls[0][0].publicData.storeId).toBe('my-store');
   });
 
   it("rejects an update onto someone else's store and drops a store the seller no longer owns", async () => {
@@ -141,7 +142,7 @@ describe('listing store ownership', () => {
 
     const { update } = sdkFor(ownListing('maya-makes-photo'));
     await listings.update({ params: { id: 'listing-1' }, body: { title: 'Calc II' } }, mockRes());
-    expect(update.mock.calls[0][0].publicData.storeId).toBeNull();
+    expect(update.mock.calls[0][0].publicData.storeId).toBe('my-store');
   });
 
   it("keeps the seller's own store on a partial edit and on a duplicate", async () => {
@@ -156,5 +157,41 @@ describe('listing store ownership', () => {
     const stolen = sdkFor(ownListing('maya-makes-photo'));
     await listings.duplicate({ params: { id: 'listing-1' }, body: {} }, mockRes());
     expect(stolen.createDraft.mock.calls[0][0].publicData.storeId).toBeNull();
+  });
+
+  it('saves the collection choice onto the store buyers browse', async () => {
+    const listing = ownListing('my-store');
+    const { update } = sdkFor(listing);
+    const sdk = getSdk();
+    sdk.currentUser.show.mockResolvedValue({
+      data: {
+        data: {
+          ...user,
+          attributes: {
+            ...user.attributes,
+            profile: {
+              ...user.attributes.profile,
+              publicData: {
+                stores: [
+                  {
+                    id: 'my-store',
+                    name: 'Mine',
+                    collections: [{ name: 'Sessions', listingIds: [] }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+        included: stripeIncluded,
+      },
+    });
+    await listings.update(
+      { params: { id: 'listing-1' }, body: { collection: 'Sessions' } },
+      mockRes()
+    );
+    expect(update).toHaveBeenCalled();
+    const saved = sdk.currentUser.updateProfile.mock.calls[0][0].publicData.stores[0];
+    expect(saved.collections).toEqual([{ name: 'Sessions', listingIds: ['listing-1'] }]);
   });
 });

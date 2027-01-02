@@ -499,6 +499,11 @@ Object.assign(ACTIONS, {
   "seller-share-store": (target) => shareLink(`store/${target.dataset.id || myStore()?.id}`),
   "seller-post-announcement": () => openAnnouncementModal(),
 
+  "seller-add-collection": () => {
+    if (!state.seller.draft) return;
+    state.seller.draft.collections.push({ name: "New collection", listingIds: [] });
+    render();
+  },
   "seller-remove-collection": (target) => {
     state.seller.draft?.collections.splice(Number(target.dataset.index), 1);
     render();
@@ -564,7 +569,7 @@ Object.assign(FORMS, {
     await api.updateListing(id, { ...shared, ...byKind });
     state.seller.draft = null;
     state.seller.editListingId = null;
-    await refresh("listings", "door");
+    await refresh("listings", "stores", "door");
     setView("seller-listings");
     showToast("Listing saved.");
   },
