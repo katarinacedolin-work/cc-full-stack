@@ -924,57 +924,61 @@
   .today-empty { font-size: 22px; }
 }
 
-/* Short laptop screens (about 550 to 800px of page): tighter spacing and shorter pictures, so a
-   page's heading, controls and first row of cards all show without scrolling. Buyer pages only. */
+/* Short laptop screens (about 550 to 900px of page): a little tighter than a tall monitor, but with
+   room to breathe. Sizes grow with the height of the screen. Buyer pages only. */
 @media (min-width: 900px) and (max-height: 900px) {
-  body[data-mode="buyer"] .desktop-header { height: 60px; min-height: 60px; }
-  body[data-mode="buyer"] .brand-logo, body[data-mode="buyer"] .brand-campus-logo { height: 30px; }
-  body[data-mode="buyer"] main { padding-top: 14px; }
+  body[data-mode="buyer"] .desktop-header { height: 68px; min-height: 68px; }
+  body[data-mode="buyer"] .brand-logo { height: 34px; }
+  body[data-mode="buyer"] main { padding-top: clamp(22px, 3.6vh, 32px); }
 
-  body[data-mode="buyer"] .browse-header { margin-bottom: 10px; }
-  body[data-mode="buyer"] .browse-header h1 { margin-bottom: 0; font-size: 32px; }
-  body[data-mode="buyer"] .browse-filters { margin: 0 0 12px; }
-  body[data-mode="buyer"] .browse-page-search { margin-bottom: 8px; }
+  body[data-mode="buyer"] .browse-header { margin-bottom: clamp(16px, 2.6vh, 24px); }
+  body[data-mode="buyer"] .browse-header h1 { margin-bottom: 4px; font-size: clamp(36px, 5.4vh, 44px); }
+  body[data-mode="buyer"] .browse-filters { margin: 0 0 clamp(20px, 3.2vh, 28px); }
+  body[data-mode="buyer"] .browse-page-search { margin-bottom: 14px; }
   body[data-mode="buyer"] .category-row { margin-bottom: 0; }
+  body[data-mode="buyer"] .category-row + .empty-state { margin-top: 20px; }
   body[data-mode="buyer"] .filter-bar .category-chip {
     flex: 0 0 auto;
     flex-direction: row;
-    gap: 6px;
+    gap: 8px;
     width: auto;
-    min-height: 40px;
-    padding: 0 12px;
+    min-height: 44px;
+    padding: 0 16px;
   }
-  body[data-mode="buyer"] .filter-bar .category-chip-icon { width: 20px; height: 20px; }
-  body[data-mode="buyer"] .filter-bar .category-chip-icon .svg-icon { width: 18px; height: 18px; }
+  body[data-mode="buyer"] .filter-bar .category-chip-icon { width: 22px; height: 22px; }
+  body[data-mode="buyer"] .filter-bar .category-chip-icon .svg-icon { width: 20px; height: 20px; }
 
-  body[data-mode="buyer"] .section { margin-top: 14px; }
+  body[data-mode="buyer"] .section { margin-top: clamp(28px, 5vh, 44px); }
   body[data-mode="buyer"] .browse-filters + .section { margin-top: 0; }
-  body[data-mode="buyer"] .section-header { margin-top: 10px; margin-bottom: 8px; }
-  body[data-mode="buyer"] .section-header h2 { font-size: 21px; }
+  body[data-mode="buyer"] .section-header { margin-top: clamp(20px, 3.2vh, 28px); margin-bottom: 16px; }
+  body[data-mode="buyer"] .section-header h2 { font-size: 24px; }
 
   body[data-mode="buyer"] .listing-visual,
-  body[data-mode="buyer"] .school-service-card .listing-visual { min-height: 128px; height: 128px; }
-  body[data-mode="buyer"] .school-service-body { gap: 4px; padding: 10px 12px; }
+  body[data-mode="buyer"] .school-service-card .listing-visual {
+    min-height: clamp(152px, 23vh, 190px);
+    height: clamp(152px, 23vh, 190px);
+  }
   body[data-mode="buyer"] .school-service-copy {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
   }
-  body[data-mode="buyer"] .board-card-visual { height: 116px; }
-  body[data-mode="buyer"] .job-row-button { min-height: 0; padding: 12px 14px; }
-  body[data-mode="buyer"] .job-row-title { min-height: 0; margin: 8px 0; }
-  body[data-mode="buyer"] .job-row-foot { padding-top: 8px; }
-  body[data-mode="buyer"] .store-card-banner { height: 72px; }
-  body[data-mode="buyer"] .store-card-logo { top: 38px; }
-  body[data-mode="buyer"] .listing-body { padding: 10px 12px; }
+  body[data-mode="buyer"] .board-card-visual { height: clamp(134px, 19vh, 148px); }
+  body[data-mode="buyer"] .job-row-button { min-height: 0; padding: 16px 18px; }
+  body[data-mode="buyer"] .job-row-title { min-height: 0; margin: 12px 0 14px; }
+  body[data-mode="buyer"] .store-card-banner { height: 90px; }
+  body[data-mode="buyer"] .store-card-logo { top: 56px; }
   body[data-mode="buyer"] .result-count + * { min-height: 0; padding-top: 0; padding-bottom: 0; }
 
-  body[data-mode="buyer"] .today-card { height: 204px; }
+  body[data-mode="buyer"] .today-card { height: clamp(240px, 37vh, 300px); }
   /* A narrower photo on the shorter card, so the whole bell tower stays in view. */
-  body[data-mode="buyer"] .today-card-photo { width: 39%; object-position: 50% 60%; }
-  body[data-mode="buyer"] .home-section { margin-top: 12px; }
-  body[data-mode="buyer"] .home-popular-visual { min-height: 112px; height: 112px; }
+  body[data-mode="buyer"] .today-card-photo { width: 46%; object-position: 50% 60%; }
+  body[data-mode="buyer"] .home-section { margin-top: clamp(28px, 5vh, 40px); }
+  body[data-mode="buyer"] .home-popular-visual {
+    min-height: clamp(140px, 21vh, 170px);
+    height: clamp(140px, 21vh, 170px);
+  }
 
-  body[data-mode="buyer"] .detail-visual { min-height: 0; height: min(470px, calc(100vh - 150px)); }
+  body[data-mode="buyer"] .detail-visual { min-height: 0; height: min(470px, calc(100vh - 170px)); }
 }
