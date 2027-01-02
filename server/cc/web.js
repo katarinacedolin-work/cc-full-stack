@@ -189,7 +189,7 @@ app.get('/verify-email', page('auth/verify-email.html'));
 app.get('/reset-password', page('auth/reset-password.html'));
 // The privacy policy, terms and support pages. App store listings link to these. The support
 // contact comes from CC_SUPPORT_EMAIL.
-const LEGAL_UPDATED = 'December 18, 2026';
+const LEGAL_UPDATED = 'January 1, 2027';
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const supportContact = () => {
   const email = (process.env.CC_SUPPORT_EMAIL || '').trim();

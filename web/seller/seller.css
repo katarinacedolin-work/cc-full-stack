@@ -420,7 +420,7 @@ body.seller-locked .profile-nav-button { display: none; }
   letter-spacing: .04em;
 }
 .orders-table .seller-table-head, .orders-table .seller-row-button { grid-template-columns: minmax(200px, 1.5fr) 150px 160px 80px 120px 24px; }
-.top-table .seller-table-head, .top-table .seller-row { grid-template-columns: minmax(200px, 1.6fr) 80px 70px 70px 90px; }
+.top-table .seller-table-head, .top-table .seller-row { grid-template-columns: minmax(200px, 1.6fr) 80px 70px 90px; }
 .payouts-table .seller-table-head, .payouts-table .seller-row { grid-template-columns: 1.1fr 1fr .7fr .8fr; }
 .seller-row, .seller-row-button {
   display: grid;

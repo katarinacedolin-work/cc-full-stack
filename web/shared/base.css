@@ -347,3 +347,8 @@ h4 { font-size: 17px; margin-bottom: 6px; }
   .brand-button { min-width: 0; }
   .brand-logo { height: 26px; }
 }
+
+/* The policy links every page carries. */
+.legal-footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; padding: 16px; }
+.legal-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) { body[data-mode="seller"] .legal-footer { padding-bottom: 88px; } }

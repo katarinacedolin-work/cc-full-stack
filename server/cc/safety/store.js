@@ -154,6 +154,7 @@ exports.forgetUser = async userId => {
   await db.transaction(async client => {
     const run = (sql, params = [userId]) => client.query(sql, params);
     await run('delete from board_posts where author_id = $1');
+    await run('delete from listing_views where seller_id = $1');
     await run('delete from notifications where user_id = $1');
     await run('delete from user_settings where user_id = $1');
     await run('delete from google_calendar_connections where user_id = $1');

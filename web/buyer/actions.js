@@ -30,9 +30,19 @@ const BUYER_LIVE_VIEWS = ["inbox", "you", "order"];
 /** Where the posts of each board are kept in `data`. */
 const BOARD_DATA = { job: "jobs", housing: "housing", ticket: "ticketPosts" };
 
+/** Where a buyer is when they open a listing, as Seller Hub's Analytics groups it. */
+function viewSource() {
+  if (state.view === "home") return "home";
+  if (state.view === "store" || state.view === "seller") return "store";
+  if (state.view === "listing") return state.detailReturn ? "store" : "browse";
+  return "browse";
+}
+
 /** Opens a listing page. A service also needs its open times, which are fetched first. */
-async function openListing(id, detailReturn = null) {
+async function openListing(id, detailReturn = null, source = viewSource()) {
   closeModal();
+  /* Sellers previewing from Seller Hub are not buyers looking. */
+  if (!IS_SELLER) api.recordListingView(id, source);
   const booking = getListing(id)?.kind === "service" ? await loadBooking(id) : null;
   setView("listing", { selectedListingId: id, detailReturn, booking, quantity: 1 });
 }
@@ -576,14 +586,14 @@ Object.assign(NOTIFICATION_TARGETS, {
     setView("inbox", { selectedConversationId: notification.conversationId });
   },
   store: (notification) => openStore(notification.storeId),
-  listing: (notification) => openListing(notification.listingId)
+  listing: (notification) => openListing(notification.listingId, null, "link")
 });
 
 /* ---------- Buyer page only. The Seller Hub loads this file too, to preview listings and stores as a buyer. ---------- */
 
 /** Links copied with Share look like index.html#/listing/<id>. */
 const DEEP_LINKS = {
-  listing: (id) => openListing(id),
+  listing: (id) => openListing(id, null, "link"),
   store: (id) => openStore(id),
   seller: (id) => setView("seller", { selectedSellerId: id }),
   job: (id) => setView("jobs", { selectedJobId: id, selectedCampusJobId: null, editingBoardPostId: null }),

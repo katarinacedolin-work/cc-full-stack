@@ -25,7 +25,7 @@ function platformFeePhrase() {
 }
 
 const SOURCE_COLORS = ["var(--cobalt)", "var(--lilac)", "var(--coral)", "var(--butter)"];
-const NO_STATS = { views: 0, saves: 0, messages: 0, orders: 0 };
+const NO_STATS = { views: 0, messages: 0, orders: 0 };
 
 const mySeller = () => getSeller(myId());
 const myStore = () => storesForSeller(myId())[0] || null;
@@ -117,8 +117,6 @@ function attentionItems() {
   if (unread) items.push({ iconName: "chat", tone: "sky", title: `${plural(unread, "unread message")}`, sub: "Buyers usually hear back from you in under an hour.", attrs: `data-view="seller-inbox"`, cta: "Reply" });
   ordersByStatus("requested").forEach((order) => items.push({ iconName: "package", tone: "butter", title: `${order.buyer} ${order.kind === "service" ? "wants to book" : "ordered"} ${orderListingTitle(order)}`, sub: `${orderWhen(order)} · ${money(order.amount)}`, attrs: `data-action="seller-open-order" data-id="${order.id}"`, cta: "Review" }));
   lowStockListings().forEach((listing) => items.push({ iconName: "alert", tone: "coral", title: `${listing.title} is running low`, sub: `${listing.quantityAvailable} left in stock`, attrs: `data-action="seller-edit-listing" data-id="${listing.id}"`, cta: "Restock" }));
-  const unreplied = data.reviews.filter((review) => !review.reply).length;
-  if (unreplied) items.push({ iconName: "star", tone: "lilac", title: `${plural(unreplied, "review")} without a reply`, sub: "A short thank-you builds trust with future buyers.", attrs: `data-view="seller-reviews"`, cta: "Reply" });
   const drafts = myListings().filter((listing) => listingStatus(listing) === "draft").length;
   if (drafts) items.push({ iconName: "edit", tone: "mint", title: `${plural(drafts, "draft listing")} to finish`, sub: "Publish them when you're ready for buyers.", attrs: `data-action="seller-set-listings-tab" data-tab="draft"`, cta: "Finish" });
   return items;
@@ -357,7 +355,7 @@ function sellerListingEditView() {
       <aside class="editor-side">
         <div class="eyebrow">Live preview</div>
         <div id="seller-listing-preview" class="editor-preview">${listingCard(draftListing())}</div>
-        <div class="seller-card editor-stats"><h3>Performance</h3><div class="mini-stats"><span><strong>${formatNumber(stats.views)}</strong> views</span><span><strong>${formatNumber(stats.saves)}</strong> saves</span><span><strong>${formatNumber(stats.messages)}</strong> messages</span><span><strong>${formatNumber(stats.orders)}</strong> orders</span></div><p class="muted small" style="margin:10px 0 0">${stats.views ? `${((stats.orders / stats.views) * 100).toFixed(1)}% of viewers ordered.` : "Stats appear once buyers find this listing."}</p></div>
+        <div class="seller-card editor-stats"><h3>Performance</h3><div class="mini-stats"><span><strong>${formatNumber(stats.views)}</strong> views</span><span><strong>${formatNumber(stats.messages)}</strong> messages</span><span><strong>${formatNumber(stats.orders)}</strong> orders</span></div><p class="muted small" style="margin:10px 0 0">${stats.views ? `${((stats.orders / stats.views) * 100).toFixed(1)}% of viewers ordered.` : "Stats appear once buyers find this listing."}</p></div>
       </aside>
     </div>`;
 }
@@ -641,7 +639,7 @@ function sellerAnalyticsView() {
     </div>
     ${premiumBanner()}
     <section class="seller-card analytics-wide"><div class="seller-card-header"><div><h2>Top listings</h2><p class="muted small">All-time performance</p><button class="text-button" data-view="seller-listings">Manage listings ${icon("arrow")}</button></div></div>
-      <div class="seller-table top-table"><div class="seller-table-head"><span>Listing</span><span>Views</span><span>Saves</span><span>Orders</span><span>Conversion</span></div>${listings.map((listing) => { const stats = statsFor(listing.id); return `<div class="seller-row"><div class="cell cell-main"><button type="button" class="row-title" data-action="seller-edit-listing" data-id="${listing.id}">${listingThumb(listing)}<span><span class="activity-title">${escapeHtml(listing.title)}</span><span class="activity-sub">${money(listing.price)} · ${LISTING_STATUS_LABELS[listingStatus(listing)]}</span></span></button></div><div class="cell" data-label="Views"><strong>${formatNumber(stats.views)}</strong></div><div class="cell" data-label="Saves"><strong>${formatNumber(stats.saves)}</strong></div><div class="cell" data-label="Orders"><strong>${formatNumber(stats.orders)}</strong></div><div class="cell" data-label="Conversion"><strong>${stats.views ? ((stats.orders / stats.views) * 100).toFixed(1) : "0.0"}%</strong></div></div>`; }).join("")}</div>
+      <div class="seller-table top-table"><div class="seller-table-head"><span>Listing</span><span>Views</span><span>Orders</span><span>Conversion</span></div>${listings.map((listing) => { const stats = statsFor(listing.id); return `<div class="seller-row"><div class="cell cell-main"><button type="button" class="row-title" data-action="seller-edit-listing" data-id="${listing.id}">${listingThumb(listing)}<span><span class="activity-title">${escapeHtml(listing.title)}</span><span class="activity-sub">${money(listing.price)} · ${LISTING_STATUS_LABELS[listingStatus(listing)]}</span></span></button></div><div class="cell" data-label="Views"><strong>${formatNumber(stats.views)}</strong></div><div class="cell" data-label="Orders"><strong>${formatNumber(stats.orders)}</strong></div><div class="cell" data-label="Conversion"><strong>${stats.views ? ((stats.orders / stats.views) * 100).toFixed(1) : "0.0"}%</strong></div></div>`; }).join("")}</div>
     </section>
     <section class="seller-card analytics-wide"><div class="seller-card-header"><div><h2>Ratings</h2><p class="muted small">${ratingTotal} reviews on your store</p><button class="text-button" data-view="seller-reviews">Reviews ${icon("arrow")}</button></div></div><div class="rating-breakdown">${[5, 4, 3, 2, 1].map((stars) => `<div class="rating-row"><span>${stars} ★</span><span class="source-track"><span style="width:${(data.analytics.ratings[stars] / Math.max(ratingTotal, 1)) * 100}%;background:#e7a900"></span></span><span class="muted small">${data.analytics.ratings[stars]}</span></div>`).join("")}</div></section>`;
 }
@@ -701,13 +699,12 @@ function sellerNotificationsView() {
 /* ---------- Profile and settings ---------- */
 
 function sellerProfileSections() {
-  const unreplied = data.reviews.filter((review) => !review.reply).length;
   return [
     { id: "public", label: "Public profile", hint: "What buyers see", icon: "user" },
     { id: "verification", label: "Verification", hint: "Badges and trust", icon: "shield" },
     { id: "availability", label: "Availability", hint: data.sellerSettings.awayMode ? "Away mode is on" : "Pause your listings", icon: "calendar" },
     { id: "notifications", label: "Notifications", hint: "Orders, messages, reviews", icon: "bell" },
-    { id: "reviews", label: "Reviews", hint: unreplied ? `${unreplied} need a reply` : "All replied", icon: "star", view: "seller-reviews" },
+    { id: "reviews", label: "Reviews", hint: data.reviews.length ? plural(data.reviews.length, "review") : "None yet", icon: "star", view: "seller-reviews" },
     { id: "payouts", label: "Payouts", hint: `${dollars(data.payouts.available)} available`, icon: "wallet", view: "seller-payouts" },
     { id: "account", label: "Account", hint: "Switch or sign out", icon: "settings" }
   ];
@@ -861,17 +858,16 @@ function openAnnouncementModal() {
 
 function sellerReviewsView() {
   const filter = state.seller.reviewsFilter;
-  const list = data.reviews.filter((review) => filter === "all" || (filter === "reply" ? !review.reply : filter === "3" ? review.rating <= 3 : review.rating === Number(filter)));
+  const list = data.reviews.filter((review) => filter === "all" || (filter === "3" ? review.rating <= 3 : review.rating === Number(filter)));
   const average = data.reviews.length ? (data.reviews.reduce((sum, review) => sum + review.rating, 0) / data.reviews.length).toFixed(1) : "–";
-  const chips = [{ id: "all", label: "All" }, { id: "reply", label: "Needs reply" }, { id: "5", label: "5 ★" }, { id: "4", label: "4 ★" }, { id: "3", label: "3 ★ and below" }]
+  const chips = [{ id: "all", label: "All" }, { id: "5", label: "5 ★" }, { id: "4", label: "4 ★" }, { id: "3", label: "3 ★ and below" }]
     .map((chip) => `<button type="button" class="filter-button ${filter === chip.id ? "active" : ""}" data-action="seller-set-reviews-filter" data-filter="${chip.id}">${chip.label}</button>`).join("");
   const rows = list.map((review) => {
     const listing = getListing(review.listingId);
-    return `<article class="store-review"><div class="store-review-top"><div><strong>${escapeHtml(review.author)}</strong> <span class="muted small">· ${escapeHtml(timeAgo(review.at))}</span></div><span class="store-review-stars" aria-label="${review.rating} out of 5 stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<span class="store-review-listing">${escapeHtml(listing.title)}</span>` : ""}
-      ${review.reply ? `<div class="review-reply"><span class="small"><strong>Your reply</strong></span><p>${escapeHtml(review.reply)}</p></div>` : `<form class="review-reply-form" data-form="seller-review-reply" data-id="${review.id}"><textarea name="reply" rows="2" required placeholder="Thank ${escapeHtml(firstName(review.author))} or add context…" aria-label="Reply to ${escapeHtml(review.author)}"></textarea><button class="primary-button" type="submit">Reply</button></form>`}</article>`;
+    return `<article class="store-review"><div class="store-review-top"><div><strong>${escapeHtml(review.author)}</strong> <span class="muted small">· ${escapeHtml(timeAgo(review.at))}</span></div><span class="store-review-stars" aria-label="${review.rating} out of 5 stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span></div><p>“${escapeHtml(review.text)}”</p>${listing ? `<span class="store-review-listing">${escapeHtml(listing.title)}</span>` : ""}</article>`;
   }).join("");
-  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Reviews", sub: "Every review comes from a completed booking or pickup. Replies are public.", back: { view: "seller-profile", label: "Back to profile" } })}
-    <div class="store-reviews"><div class="store-review-summary"><div class="store-review-score">${average}</div><div><div class="store-review-stars large">★★★★★</div><p class="muted small" style="margin:4px 0 0">${plural(data.reviews.length, "recent review")} · ${data.reviews.filter((review) => !review.reply).length} without a reply</p></div></div>
+  return `${sellerHeader({ eyebrow: "Seller Hub", title: "Reviews", sub: "Every review comes from a completed booking or pickup.", back: { view: "seller-profile", label: "Back to profile" } })}
+    <div class="store-reviews"><div class="store-review-summary"><div class="store-review-score">${average}</div><div><div class="store-review-stars large">★★★★★</div><p class="muted small" style="margin:4px 0 0">${plural(data.reviews.length, "recent review")}</p></div></div>
       <div><div class="seller-chip-row" style="margin-bottom:14px">${chips}</div><div class="store-review-list">${rows || `<div class="empty-state seller-empty"><div class="empty-shape">${icon("star", 26)}</div><h3>Nothing here.</h3><p class="muted">Try another filter.</p></div>`}</div></div></div>`;
 }
 

@@ -180,6 +180,23 @@ const api = (() => {
     }
   }
 
+  /* The page asks for the numbers and the per-listing numbers at once: one request serves both. */
+  let analyticsRequest = null;
+  function readAnalytics() {
+    analyticsRequest ||= ccFetch("/analytics")
+      .then((reply) => reply.analytics)
+      // The charts need a full window of days to draw, even when the numbers could not be read.
+      .catch(() => ({
+        days: Array.from({ length: ANALYTICS_DAYS }, () => ({ views: 0, orders: 0, earnings: 0 })),
+        sources: [],
+        ratings: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+        listingStats: {},
+        reviews: []
+      }))
+      .finally(() => { analyticsRequest = null; });
+    return analyticsRequest;
+  }
+
   const endpoints = {
     /* Session */
 
@@ -632,20 +649,21 @@ const api = (() => {
     /** Finds or starts the seller's thread with the buyer of an order. */
     openOrderConversation: (orderId) => endpoints.openConversation({ orderId }),
 
-    /* Selling: performance. The server does not track these yet, so they are empty. */
+    /* Selling: performance */
 
     /** { [listingId]: { views, saves, messages, orders } } */
-    getListingStats: () => ({}),
-    /**
-     * { days: [{ views, orders, earnings }] oldest first and ending today, sources: [{ label, share }], ratings: { 5: n, … } }
-     * Every day is zero until the server tracks them. The charts need a full window of days to draw.
-     */
-    getAnalytics: () => ({
-      days: Array.from({ length: ANALYTICS_DAYS }, () => ({ views: 0, orders: 0, earnings: 0 })),
-      sources: [],
-      ratings: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
-    }),
-    getReviews: () => [],
+    getListingStats: async () => (await readAnalytics()).listingStats,
+    /** { days: [{ views, orders, earnings }] oldest first and ending today, sources: [{ label, share }], ratings: { 5: n, … } } */
+    getAnalytics: async () => {
+      const { days, sources, ratings } = await readAnalytics();
+      return { days, sources, ratings };
+    },
+
+    /** Counts one opening of a listing. It never gets in the way of showing it. */
+    recordListingView: (id, source) => {
+      ccFetch(`/listings/${encodeURIComponent(id)}/view`, { method: "POST", body: { source } }).catch(() => {});
+    },
+    getReviews: async () => (await readAnalytics()).reviews,
 
     replyToReview: () => fail("Replying to reviews is not available yet."),
 

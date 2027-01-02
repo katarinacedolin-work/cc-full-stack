@@ -27,6 +27,7 @@ const support = require('./support');
 const account = require('./account');
 const safety = require('./safety');
 const calendar = require('./calendar');
+const analytics = require('./analytics');
 
 const router = express.Router();
 
@@ -109,6 +110,7 @@ router.get('/listings', asyncHandler(listings.list));
 router.post('/listings', asyncHandler(listings.create));
 router.post('/listings/away', asyncHandler(listings.setAwayMode));
 router.get('/listings/:id/availability', asyncHandler(listings.availability));
+router.post('/listings/:id/view', asyncHandler(analytics.recordView));
 router.get('/listings/:id', asyncHandler(listings.show));
 router.patch('/listings/:id', asyncHandler(listings.update));
 router.post('/listings/:id/duplicate', asyncHandler(listings.duplicate));
@@ -158,6 +160,7 @@ router.post('/orders/:id/ready-for-pickup', asyncHandler(orders.readyForPickup))
 router.post('/orders/:id/actions/:action', asyncHandler(orders.action));
 router.post('/orders/:id/cancel', asyncHandler(orders.buyerCancel));
 router.post('/orders/:id/operator/:action', asyncHandler(orders.operatorAction));
+router.get('/analytics', asyncHandler(analytics.getAnalytics));
 router.get('/payouts', asyncHandler(payouts.getPayouts));
 router.post('/payouts/account', asyncHandler(payouts.createAccount));
 router.post('/payouts/account-link', asyncHandler(payouts.createAccountLink));
