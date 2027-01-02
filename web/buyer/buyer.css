@@ -991,3 +991,6 @@
 
   body[data-mode="buyer"] .detail-visual { min-height: 0; height: min(470px, calc(100vh - 170px)); }
 }
+/* The verified label under the name on the You page is a pill, as in the app. */
+.profile-hero .verified-pill { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin: 2px 0 6px; padding: 4px 8px; border-radius: 999px; background: var(--cobalt-soft, #eef0ff); color: var(--cobalt); font-size: 12px; font-weight: 800; }
+.profile-hero .verified-pill .icon-verified { width: 14px; height: 14px; }
