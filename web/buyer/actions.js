@@ -479,7 +479,7 @@ Object.assign(FORMS, {
       housingPhotoId: "",
       housingPhotoUploading: false,
     });
-    await refresh("housing");
+    await refresh("housing", "sellers");
     showToast("Your place is on the board.");
   },
   "edit-job": async (fields, form) => {

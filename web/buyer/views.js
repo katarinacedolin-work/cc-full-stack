@@ -783,8 +783,15 @@ function contentBoardCard(item, action, { picture = true } = {}) {
   const visual = picture
     ? framedMedia("span", `board-card-visual ${accentClass(item.accent)}`, item.title, "", { image: item.image || "" })
     : "";
+  // A student's place shows who posted it, over the bottom of the picture.
+  const poster =
+    picture && item.posterId
+      ? `<span class="board-poster-mark">${personMark("span", "seller-avatar", item.initials, item.posterId)}</span>
+        <span class="job-poster-who"><span class="seller-name">${escapeHtml(item.poster)}</span>${studentVerifiedPill()}</span>`
+      : "";
   const face = `${visual}
       <span class="board-card-body">
+        ${poster}
         <span class="board-card-kicker">${escapeHtml(item.kicker)}</span>
         <span class="board-card-title">${escapeHtml(item.title)}</span>
         <span class="board-card-meta">${escapeHtml(item.meta)}</span>
@@ -936,6 +943,9 @@ function jobBoardView() {
     ${emptySearch ? "" : `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>Posted by students</h2></div>${studentGrid}</section>`}`;
 }
 
+/** What kind of place a student is posting. The server keeps it under `place`. */
+const HOME_TYPES = ["Apartment", "House", "Other"];
+
 function housingPostForm(home) {
   const editing = Boolean(home);
   return `<form class="form-card job-post-form" data-form="${editing ? "edit-housing" : "post-housing"}"${editing ? ` data-id="${escapeHtml(home.id)}"` : ""}>
@@ -944,7 +954,7 @@ function housingPostForm(home) {
     <p class="muted small">Other SDSU students can see it and message you. It stays up for 60 days, or until you delete it.</p>
     <div class="form-grid">
       <div class="field"><label for="housing-title">What's available</label><input id="housing-title" name="title" required maxlength="60" placeholder="e.g. Private room in a 3-bedroom" value="${escapeHtml(home?.title || "")}" /></div>
-      <div class="field"><label for="housing-place">Neighborhood</label><input id="housing-place" name="place" required maxlength="60" placeholder="e.g. College Area" value="${escapeHtml(home?.kicker || "")}" /></div>
+      <div class="field"><label for="housing-place">Type</label><select id="housing-place" name="place" required><option value="">Choose one</option>${HOME_TYPES.map((type) => `<option value="${type}"${home?.kicker === type ? " selected" : ""}>${type}</option>`).join("")}</select></div>
       <div class="field"><label for="housing-dates">Dates</label><input id="housing-dates" name="dates" required maxlength="60" placeholder="e.g. Jan–May" value="${escapeHtml(home?.meta || "")}" /></div>
       <div class="field"><label for="housing-rent">Rent</label><input id="housing-rent" name="rent" required maxlength="24" placeholder="e.g. $900/mo" value="${escapeHtml(home?.price || "")}" /></div>
       <div class="field full"><label for="housing-summary">Details</label><textarea id="housing-summary" name="summary" required maxlength="240" placeholder="Furnished? Roommates? How far from campus?">${escapeHtml(home?.summary || "")}</textarea></div>

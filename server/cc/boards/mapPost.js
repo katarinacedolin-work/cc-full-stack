@@ -71,7 +71,7 @@ const toHousing = (row, viewerId) => {
     emoji: '🏠',
     summary: row.summary,
     image,
-    facts: [['Dates', dates], ['Rent', rent], ['Place', place]],
+    facts: [['Dates', dates], ['Rent', rent], ['Type', place]],
     ...person(row, viewerId),
   };
 };

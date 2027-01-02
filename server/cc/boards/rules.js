@@ -15,7 +15,7 @@ const FIELDS = {
 
 const INCOMPLETE = {
   job: 'Fill in the title, where, schedule, pay, and description.',
-  housing: 'Fill in the place, neighborhood, dates, rent, and details.',
+  housing: 'Fill in what’s available, the type, dates, rent, and details.',
 };
 
 // How long a post stays on its board.

@@ -49,7 +49,7 @@ describe('toPost', () => {
       price: '$900/mo',
       emoji: '🏠',
       mine: true,
-      facts: [['Dates', 'Jan–May'], ['Rent', '$900/mo'], ['Place', 'College Area']],
+      facts: [['Dates', 'Jan–May'], ['Rent', '$900/mo'], ['Type', 'College Area']],
     });
   });
 

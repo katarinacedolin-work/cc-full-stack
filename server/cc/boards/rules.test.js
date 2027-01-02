@@ -66,7 +66,7 @@ describe('readPost', () => {
       'Fill in the title, where, schedule, pay, and description.'
     );
     expect(() => readPost({ kind: 'housing', title: 'A room' })).toThrow(
-      'Fill in the place, neighborhood, dates, rent, and details.'
+      'Fill in what’s available, the type, dates, rent, and details.'
     );
   });
 
