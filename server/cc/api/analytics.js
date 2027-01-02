@@ -6,6 +6,7 @@ const { types } = require('sharetribe-flex-sdk');
 const { getSdk, createCookieTokenStore } = require('../../api-util/sdk');
 const { httpError } = require('../auth/httpError');
 const { assertCampusVerified } = require('../auth/campusAccess');
+const { clientIp } = require('../auth/clientIp');
 const { createRateLimiter } = require('../auth/rateLimit');
 const { toCampusOrder, isListedOrder } = require('../orders/mapOrder');
 const { buildAnalytics, DAYS, SOURCE_IDS } = require('../analytics/summary');
@@ -43,13 +44,13 @@ const signedInUser = async sdk => {
 exports.recordView = async (req, res) => {
   const { id } = req.params;
   const source = SOURCE_IDS.includes(req.body?.source) ? req.body.source : 'link';
-  if (!UUID_SHAPE.test(id) || !viewLimiter.check(req.ip).ok) {
+  if (!UUID_SHAPE.test(id) || !viewLimiter.check(clientIp(req)).ok) {
     res.status(204).end();
     return;
   }
   const sdk = getSdk(req, res);
   const viewer = await signedInUser(sdk);
-  const who = viewer?.id?.uuid || `${req.ip} ${req.get('user-agent') || ''}`;
+  const who = viewer?.id?.uuid || `${clientIp(req)} ${req.get('user-agent') || ''}`;
   if (!seen.check(`${id} ${who}`).ok) {
     res.status(204).end();
     return;

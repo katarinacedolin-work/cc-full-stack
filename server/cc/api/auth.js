@@ -10,6 +10,7 @@ const {
   parseJsonCookie,
 } = require('../../api-util/cookieOptions');
 const { httpError } = require('../auth/httpError');
+const { clientIp } = require('../auth/clientIp');
 const { createRateLimiter } = require('../auth/rateLimit');
 const { emailForGoogleSignup } = require('../auth/googleSignupEmail');
 const { isSdsuEmail, normalizeEmail } = require('../auth/sdsu');
@@ -23,20 +24,29 @@ const BASE_URL = process.env.REACT_APP_SHARETRIBE_SDK_BASE_URL;
 
 const TERMS_VERSION = process.env.CC_TERMS_VERSION || '2026-01';
 
-// A few tries per IP are enough; signup and reset are the ones that send email.
-const signupLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
-const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
-const resetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+// Two kinds of limit. Per network address they are roomy, because a whole room of students on
+// campus Wi-Fi can share one address. Per account they are tight, so nobody can keep guessing one
+// student's password or fill their inbox.
+const WINDOW_MS = 15 * 60 * 1000;
+const limiter = max => createRateLimiter({ windowMs: WINDOW_MS, max });
 
-const clientKey = req => req.ip || req.socket.remoteAddress || 'unknown';
+const signupLimiter = limiter(100);
+const loginLimiter = limiter(300);
+const resetLimiter = limiter(100);
+// Keyed by address and email together, so someone else's wrong guesses don't lock a student out.
+const loginAccountLimiter = limiter(10);
+const resetConfirmLimiter = limiter(10);
+// Keyed by who receives the email, wherever the request comes from.
+const resetEmailLimiter = limiter(5);
+const resendLimiter = limiter(5);
 
-const enforceLimit = (limiter, req) => {
-  const result = limiter.check(clientKey(req));
+const enforceLimit = (rateLimiter, key) => {
+  const result = rateLimiter.check(key);
   if (!result.ok) {
     throw httpError(
       429,
       'rate-limited',
-      `Too many attempts. Try again in ${result.retryAfterSec} seconds.`
+      `Too many attempts. Try again in ${Math.ceil(result.retryAfterSec / 60)} minutes.`
     );
   }
 };
@@ -124,7 +134,7 @@ exports.signup = async (req, res) => {
   if (!hasRealSharetribeKeys()) {
     throw httpError(503, 'sharetribe-not-configured', 'Sharetribe keys are not set in .env yet.');
   }
-  enforceLimit(signupLimiter, req);
+  enforceLimit(signupLimiter, clientIp(req));
   const { email, password, firstName, lastName, acceptTerms } = req.body || {};
   const normalized = normalizeEmail(email);
 
@@ -184,13 +194,14 @@ exports.login = async (req, res) => {
   if (!hasRealSharetribeKeys()) {
     throw httpError(503, 'sharetribe-not-configured', 'Sharetribe keys are not set in .env yet.');
   }
-  enforceLimit(loginLimiter, req);
+  enforceLimit(loginLimiter, clientIp(req));
   const email = normalizeEmail(req.body?.email);
   const password = req.body?.password;
 
   if (!email || !password) {
     throw httpError(400, 'credentials-required', 'Enter your email and password.');
   }
+  enforceLimit(loginAccountLimiter, `${clientIp(req)} ${email}`);
 
   const tokenStore = createCookieTokenStore(req, res);
   const sdk = getSdk(req, res, tokenStore);
@@ -286,13 +297,15 @@ exports.logout = async (req, res) => {
  * Body: { email }
  */
 exports.requestPasswordReset = async (req, res) => {
-  enforceLimit(resetLimiter, req);
+  enforceLimit(resetLimiter, clientIp(req));
   const email = normalizeEmail(req.body?.email);
   if (!isSdsuEmail(email)) {
     // Don't reveal whether the address exists.
     res.json({ ok: true });
     return;
   }
+  // Counted for any SDSU address, registered or not, so the answer gives nothing away.
+  enforceLimit(resetEmailLimiter, email);
   const sdk = getSdk(req, res);
   try {
     await sdk.passwordReset.request({ email });
@@ -308,7 +321,7 @@ exports.requestPasswordReset = async (req, res) => {
  * The token comes from Sharetribe's email link: /reset-password?t=…&e=…
  */
 exports.confirmPasswordReset = async (req, res) => {
-  enforceLimit(resetLimiter, req);
+  enforceLimit(resetLimiter, clientIp(req));
   const email = normalizeEmail(req.body?.email);
   const token = req.body?.token;
   const password = req.body?.password;
@@ -323,6 +336,8 @@ exports.confirmPasswordReset = async (req, res) => {
   if (String(password).length < 8) {
     throw httpError(400, 'weak-password', 'Choose a password with at least 8 characters.');
   }
+
+  enforceLimit(resetConfirmLimiter, `${clientIp(req)} ${email}`);
 
   const sdk = getSdk(req, res);
   try {
@@ -389,7 +404,9 @@ exports.verifyEmail = async (req, res) => {
  * POST /api/cc/resend-verification
  */
 exports.resendVerification = async (req, res) => {
-  enforceLimit(resetLimiter, req);
+  enforceLimit(resetLimiter, clientIp(req));
+  const user = await loadCurrentUser(req, res);
+  if (user) enforceLimit(resendLimiter, user.id.uuid);
   const sdk = getSdk(req, res);
   try {
     await sdk.currentUser.sendVerificationEmail();
@@ -412,7 +429,7 @@ exports.resendVerification = async (req, res) => {
  * Terms are recorded only after the caller agrees, and the timestamp comes from the server.
  */
 exports.signupWithGoogle = async (req, res) => {
-  enforceLimit(signupLimiter, req);
+  enforceLimit(signupLimiter, clientIp(req));
   const idpToken = req.cookies['st-idp-token'];
   const authInfo = parseJsonCookie(req.cookies['st-authinfo']);
   if (!idpToken || authInfo?.idpId !== 'google') {
