@@ -461,7 +461,7 @@ Object.assign(FORMS, {
   "post-job": async (fields) => {
     await api.postJob(fields);
     state.jobFormOpen = false;
-    await refresh("jobs");
+    await refresh("jobs", "sellers");
     showToast("Your job is on the board.");
   },
   "post-housing": async (fields) => {

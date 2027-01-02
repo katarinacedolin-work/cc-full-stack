@@ -325,6 +325,12 @@
 .job-row-pay { font-size: 20px; font-weight: 400; letter-spacing: -.03em; }
 .job-row-unit { color: var(--muted); font-size: 14px; font-weight: 500; }
 .job-row-view { color: var(--cobalt); font-size: 14px; font-weight: 600; }
+.job-poster { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.job-poster-who { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.job-poster .verified-pill, .board-poster .verified-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: #eef0ff; color: var(--cobalt); font-size: 12px; font-weight: 800; }
+.job-poster .verified-pill .svg-icon, .board-poster .verified-pill .svg-icon { width: 13px; height: 13px; }
+.job-row-title.job-poster-title { min-height: 0; margin: 12px 0 4px; }
+.job-poster-meta { margin-bottom: 14px; color: var(--muted); font-size: 13px; }
 .board-card-static:hover { transform: none; border-color: var(--line); box-shadow: none; }
 .board-card-face { display: block; }
 .board-card-summary { color: rgba(21,21,21,.78); font-size: 13px; line-height: 1.45; }

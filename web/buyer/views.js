@@ -793,11 +793,29 @@ function contentBoardCard(item, action, { picture = true } = {}) {
   return `<article class="board-card"><button type="button" class="board-card-button" data-action="${action}" data-id="${item.id}">${face}</button></article>`;
 }
 
+/** The job facts that have their own icon. The rest keep the check mark. */
+const FACT_ICONS = { Where: "pin", Schedule: "clock", Pay: "dollar" };
+
+function factRow([label, value]) {
+  return `<div class="info-row info-row-line"><span class="trust-icon">${icon(FACT_ICONS[label] || "check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`;
+}
+
+/** A student's job, with who posted it. */
+function studentJobCard(job) {
+  const { amount, unit } = jobPayParts(job.price);
+  return `<article class="job-row"><button type="button" class="job-row-button" data-action="open-job" data-id="${job.id}">
+      <span class="job-poster">${personMark("span", "seller-avatar", job.initials, job.posterId)}<span class="job-poster-who"><span class="seller-name">${escapeHtml(job.poster)}</span>${studentVerifiedPill()}</span></span>
+      <span class="job-row-title job-poster-title">${escapeHtml(job.title)}</span>
+      <span class="job-poster-meta">${escapeHtml([job.kicker, job.meta].filter(Boolean).join(" · "))}</span>
+      <span class="job-row-foot"><span class="job-row-pay">${escapeHtml(amount)}${unit ? `<span class="job-row-unit"> ${escapeHtml(unit)}</span>` : ""}</span><span class="job-row-view">View job</span></span>
+    </button></article>`;
+}
+
 function boardInquiryDetail(kind, item) {
   const job = kind === "job";
   const backLabel = job ? "Job Board" : "Housing";
   const backButton = (content, className) => `<button class="${className}" data-action="close-board-item">${content}</button>`;
-  const facts = item.facts.map(([label, value]) => `<div class="info-row info-row-line"><span class="trust-icon">${icon("check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`).join("");
+  const facts = item.facts.map(factRow).join("");
   const messageAction = item.mine
     ? `<p class="muted" style="margin: 23px 0 12px">You posted this. Students who write to you about it show up in your Inbox. It comes off the board by itself after 60 days.</p><div class="detail-actions"><button class="primary-button" data-action="edit-board-post" data-kind="${kind}" data-id="${item.id}">Edit</button><button class="danger-button" data-action="delete-board-post" data-kind="${kind}" data-id="${item.id}">${icon("trash")} Delete</button></div>`
     : `<div class="detail-actions"><button class="primary-button" data-action="message-board-item" data-id="${item.id}">${icon("chat")} Message ${escapeHtml(firstName(item.poster))}</button></div>`;
@@ -809,8 +827,8 @@ function boardInquiryDetail(kind, item) {
     <div class="${job ? "detail-layout detail-layout-text" : "detail-layout"}">${job ? "" : `<div class="detail-gallery">${framedMedia("div", `detail-visual ${accentClass(item.accent)}`, item.title, "", { image: item.image || "" })}</div>`}
       <div class="detail-copy"><div class="eyebrow">${escapeHtml(item.kicker)} · ${job ? "Job" : "Housing"}</div><h1>${escapeHtml(item.title)}</h1><span class="price">${escapeHtml(item.price)}</span>
         ${messageAction}
-        <div class="seller-card"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
         <div class="detail-block board-role"><div class="board-description"><h3>Description</h3><p>${escapeHtml(item.summary)}</p></div><div class="board-facts"><h3>${job ? "The role" : "The place"}</h3>${facts}<div class="trust-note">Keep the conversation in the app. ${job ? "Pay and the schedule get confirmed in messages." : "Rent, dates, and a tour get confirmed in messages."}</div></div></div>
+        <div class="seller-card board-poster"><div class="seller-card-main">${personMark("div", "seller-avatar", item.initials, item.posterId)}<div><div class="small muted">${item.mine ? "Posted by you" : job ? "Hiring contact" : "Posted by"}</div><div class="seller-name">${escapeHtml(item.poster)}</div><div class="seller-sub">${studentVerifiedPill()}</div></div></div></div>
       </div>
     </div>
     ${more}`;
@@ -869,7 +887,7 @@ function campusJobSection(jobs = data.campusJobs, title = "SDSU jobs") {
 }
 
 function campusJobDetail(job) {
-  const facts = (job.facts || []).map(([label, value]) => `<div class="info-row info-row-line"><span class="trust-icon">${icon("check")}</span><strong>${escapeHtml(label)} · ${escapeHtml(value)}</strong></div>`).join("");
+  const facts = (job.facts || []).map(factRow).join("");
   const others = data.campusJobs.filter((entry) => entry.id !== job.id).slice(0, 8);
   const more = others.length
     ? `<section class="section section-home-shelf"><div class="section-header section-header-shelf"><h2>More SDSU jobs</h2><button class="text-button" data-action="close-board-item">Back to Job Board ${icon("arrow")}</button></div><div class="job-list">${others.map(campusJobCard).join("")}</div></section>`
@@ -902,7 +920,7 @@ function jobBoardView() {
     ? `<button class="ghost-button" data-action="explore-campus-jobs">Explore SDSU jobs</button>`
     : `<button class="ghost-button" data-view="book">Explore services</button>`;
   const studentGrid = jobs.length
-    ? `<div class="board-grid">${jobs.map((job) => contentBoardCard(job, "open-job", { picture: false })).join("")}</div>`
+    ? `<div class="job-list">${jobs.map(studentJobCard).join("")}</div>`
     : data.jobs.length
       ? `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student posts match that.</h3><p class="muted">Try a role, a workplace, or part of the pay.</p></div>`
       : `<div class="empty-state"><div class="empty-shape">${icon("search-sad", 30)}</div><h3>No student jobs posted yet.</h3><p class="muted">Know of one? Post it and other students can message you.</p><div class="button-row">${exploreJobs}<button class="primary-button" data-action="toggle-job-form">Post a job ${icon("plus")}</button></div></div>`;

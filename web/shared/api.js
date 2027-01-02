@@ -244,7 +244,9 @@ const api = (() => {
         endpoints.getStores(),
         endpoints.getMySellerProfile()
       ]);
-      const ids = [...new Set([...listings, ...stores].map((entry) => entry.sellerId).filter(Boolean))].slice(0, 100);
+      // Student job cards show who posted them, so those students are looked up too.
+      const posters = document.body.dataset.mode === "seller" ? [] : await endpoints.getJobs().catch(() => []);
+      const ids = [...new Set([...listings.map((entry) => entry.sellerId), ...stores.map((entry) => entry.sellerId), ...posters.map((job) => job.posterId)].filter(Boolean))].slice(0, 100);
       const others = ids.length
         ? (await ccFetch(`/sellers?ids=${encodeURIComponent(ids.join(","))}`).catch(() => ({ sellers: [] }))).sellers
         : [];
